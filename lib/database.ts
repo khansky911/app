@@ -1,0 +1,1122 @@
+import * as SQLite from 'expo-sqlite';
+import * as Crypto from 'expo-crypto';
+import type { Thaan, Sale, RegisterSession, Worker, StockAdjustment, Customer, CustomerWithBalance, CustomerLedgerEntry, LedgerEntryKind, Expense, ExpenseCategory } from './types';
+
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+
+export function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbPromise) {
+    dbPromise = openAndMigrate().catch((e) => {
+      dbPromise = null;
+      throw e;
+    });
+  }
+  return dbPromise;
+}
+
+async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
+  const database = await SQLite.openDatabaseAsync('thaan_store.db');
+  await database.execAsync(PRAGMA);
+  await database.execAsync(SCHEMA);
+  await runMigrations(database);
+  return database;
+}
+
+const PRAGMA = `
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+`;
+
+const SCHEMA = `
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS workers (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    pin_hash TEXT NOT NULL,
+    pin_salt TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS thaans (
+    id TEXT PRIMARY KEY NOT NULL,
+    cloth_type TEXT NOT NULL,
+    total_meters REAL NOT NULL,
+    cost_price REAL NOT NULL,
+    floor_price REAL NOT NULL,
+    max_price REAL NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS sales (
+    id TEXT PRIMARY KEY NOT NULL,
+    receipt_no TEXT NOT NULL UNIQUE,
+    thaan_id TEXT NOT NULL,
+    meters REAL NOT NULL,
+    price REAL NOT NULL,
+    total REAL NOT NULL,
+    cost_price REAL NOT NULL,
+    remaining_after REAL NOT NULL,
+    worker_id TEXT NOT NULL,
+    worker_name TEXT NOT NULL,
+    sold_at INTEGER NOT NULL,
+    FOREIGN KEY (thaan_id) REFERENCES thaans(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_sales_thaan ON sales(thaan_id);
+  CREATE INDEX IF NOT EXISTS idx_sales_sold_at ON sales(sold_at);
+  CREATE INDEX IF NOT EXISTS idx_sales_receipt ON sales(receipt_no);
+  CREATE INDEX IF NOT EXISTS idx_sales_oversold ON sales(remaining_after);
+
+  CREATE TABLE IF NOT EXISTS register_sessions (
+    id TEXT PRIMARY KEY NOT NULL,
+    opened_at INTEGER NOT NULL,
+    closed_at INTEGER,
+    opened_by TEXT,
+    closed_by TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS stock_adjustments (
+    id TEXT PRIMARY KEY NOT NULL,
+    thaan_id TEXT NOT NULL,
+    previous_remaining REAL NOT NULL,
+    actual_remaining REAL NOT NULL,
+    delta REAL NOT NULL,
+    reason TEXT NOT NULL,
+    adjusted_by TEXT NOT NULL,
+    adjusted_at INTEGER NOT NULL,
+    device_id TEXT,
+    created_at INTEGER NOT NULL DEFAULT 0,
+    synced INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (thaan_id) REFERENCES thaans(id)
+  );
+
+  CREATE TABLE IF NOT EXISTS customers (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    phone TEXT,
+    credit_limit REAL NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    device_id TEXT,
+    synced INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS customer_ledger (
+    id TEXT PRIMARY KEY NOT NULL,
+    customer_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    amount REAL NOT NULL,
+    sale_id TEXT,
+    receipt_no TEXT,
+    note TEXT,
+    worker_name TEXT,
+    created_at INTEGER NOT NULL,
+    device_id TEXT,
+    synced INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (customer_id) REFERENCES customers(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_ledger_customer ON customer_ledger(customer_id);
+
+  CREATE TABLE IF NOT EXISTS expenses (
+    id TEXT PRIMARY KEY NOT NULL,
+    category TEXT NOT NULL,
+    party_name TEXT,
+    broker_name TEXT,
+    commission_amount REAL NOT NULL DEFAULT 0,
+    amount REAL NOT NULL,
+    note TEXT,
+    created_by TEXT,
+    created_at INTEGER NOT NULL,
+    device_id TEXT,
+    synced INTEGER NOT NULL DEFAULT 0
+  );
+`;
+
+const LATEST_VERSION = 7;
+
+const SYNC_TABLES = [
+  'settings',
+  'workers',
+  'thaans',
+  'sales',
+  'register_sessions',
+  'stock_adjustments',
+  'customers',
+  'customer_ledger',
+  'expenses',
+] as const;
+
+async function columnExists(
+  database: SQLite.SQLiteDatabase,
+  table: string,
+  column: string
+): Promise<boolean> {
+  const rows = await database.getAllAsync<{ name: string }>(
+    `PRAGMA table_info(${table})`
+  );
+  return rows.some((r) => r.name === column);
+}
+
+async function addColumnIfMissing(
+  database: SQLite.SQLiteDatabase,
+  table: string,
+  column: string,
+  definition: string
+): Promise<void> {
+  const exists = await columnExists(database, table, column);
+  if (exists) return;
+  await database.execAsync(
+    `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`
+  );
+}
+
+async function ensureDeviceId(database: SQLite.SQLiteDatabase): Promise<string> {
+  const row = await database.getFirstAsync<{ value: string }>(
+    "SELECT value FROM settings WHERE key = 'device_id'"
+  );
+  if (row) return row.value;
+  const deviceId = Crypto.randomUUID();
+  await database.runAsync(
+    "INSERT INTO settings (key, value, id, device_id, created_at, synced) VALUES ('device_id', ?, ?, ?, ?, 0)",
+    deviceId,
+    Crypto.randomUUID(),
+    deviceId,
+    Date.now()
+  );
+  return deviceId;
+}
+
+async function backfillSyncColumns(
+  database: SQLite.SQLiteDatabase,
+  deviceId: string
+): Promise<void> {
+  const unidentified = await database.getAllAsync<{ key: string }>(
+    'SELECT key FROM settings WHERE id IS NULL'
+  );
+  for (const row of unidentified) {
+    await database.runAsync(
+      'UPDATE settings SET id = ? WHERE key = ?',
+      Crypto.randomUUID(),
+      row.key
+    );
+  }
+  await database.runAsync(
+    'UPDATE settings SET created_at = ? WHERE created_at = 0',
+    Date.now()
+  );
+  await database.runAsync(
+    'UPDATE sales SET created_at = sold_at WHERE created_at = 0'
+  );
+  await database.runAsync(
+    'UPDATE register_sessions SET created_at = opened_at WHERE created_at = 0'
+  );
+  for (const table of SYNC_TABLES) {
+    await database.runAsync(
+      `UPDATE ${table} SET device_id = ? WHERE device_id IS NULL`,
+      deviceId
+    );
+  }
+}
+
+async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
+  const result = await database.getFirstAsync<{ user_version: number }>(
+    'PRAGMA user_version'
+  );
+  let version = result?.user_version ?? 0;
+
+  if (version >= LATEST_VERSION) return;
+
+  if (version < 1) {
+    try {
+      await addColumnIfMissing(database, 'thaans', 'archived', 'INTEGER NOT NULL DEFAULT 0');
+      await addColumnIfMissing(database, 'thaans', 'archived_at', 'INTEGER');
+    } catch (e) {
+      console.warn('Migration v1 failed:', e);
+    }
+    version = 1;
+    try {
+      await database.runAsync(`PRAGMA user_version = ${version}`);
+    } catch (e) {
+      console.warn('Failed to set user_version to 1:', e);
+    }
+  }
+
+  if (version < 2) {
+    try {
+      await addColumnIfMissing(database, 'register_sessions', 'opened_by', 'TEXT');
+      await addColumnIfMissing(database, 'register_sessions', 'closed_by', 'TEXT');
+    } catch (e) {
+      console.warn('Migration v2 failed:', e);
+    }
+    version = 2;
+    try {
+      await database.runAsync(`PRAGMA user_version = ${version}`);
+    } catch (e) {
+      console.warn('Failed to set user_version to 2:', e);
+    }
+  }
+
+  if (version < 3) {
+    try {
+      await addColumnIfMissing(database, 'sales', 'thaan_snapshot_name', 'TEXT NOT NULL DEFAULT ""');
+      await addColumnIfMissing(database, 'sales', 'thaan_snapshot_cost', 'REAL NOT NULL DEFAULT 0');
+      await addColumnIfMissing(database, 'sales', 'thaan_snapshot_floor', 'REAL NOT NULL DEFAULT 0');
+      await addColumnIfMissing(database, 'sales', 'thaan_snapshot_max', 'REAL NOT NULL DEFAULT 0');
+      await database.runAsync(
+        'UPDATE sales SET thaan_snapshot_cost = cost_price WHERE thaan_snapshot_cost = 0'
+      );
+    } catch (e) {
+      console.warn('Migration v3 failed:', e);
+    }
+    version = 3;
+    try {
+      await database.runAsync(`PRAGMA user_version = ${version}`);
+    } catch (e) {
+      console.warn('Failed to set user_version to 3:', e);
+    }
+  }
+
+  if (version < 4) {
+    for (const table of SYNC_TABLES) {
+      await addColumnIfMissing(database, table, 'id', 'TEXT');
+      await addColumnIfMissing(database, table, 'device_id', 'TEXT');
+      await addColumnIfMissing(database, table, 'created_at', 'INTEGER NOT NULL DEFAULT 0');
+      await addColumnIfMissing(database, table, 'synced', 'INTEGER NOT NULL DEFAULT 0');
+    }
+    await addColumnIfMissing(database, 'workers', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
+    await addColumnIfMissing(database, 'sales', 'checked_at', 'INTEGER');
+    await addColumnIfMissing(database, 'sales', 'checked_by', 'TEXT');
+    await addColumnIfMissing(database, 'sales', 'check_note', 'TEXT');
+    const deviceId = await ensureDeviceId(database);
+    await backfillSyncColumns(database, deviceId);
+    await database.runAsync(`PRAGMA user_version = 4`);
+  }
+
+  if (version < 5) {
+    await addColumnIfMissing(database, 'sales', 'payment_type', "TEXT NOT NULL DEFAULT 'cash'");
+    await addColumnIfMissing(database, 'sales', 'amount_paid', 'REAL NOT NULL DEFAULT 0');
+    await addColumnIfMissing(database, 'sales', 'customer_id', 'TEXT');
+    await addColumnIfMissing(database, 'sales', 'unit', "TEXT NOT NULL DEFAULT 'meters'");
+    version = 5;
+    await database.runAsync(`PRAGMA user_version = ${version}`);
+  }
+
+  if (version < 6) {
+    await database.execAsync(
+      `CREATE INDEX IF NOT EXISTS idx_sales_worker ON sales(worker_id);
+       CREATE INDEX IF NOT EXISTS idx_sales_customer ON sales(customer_id);
+       CREATE INDEX IF NOT EXISTS idx_thaans_archived ON thaans(archived);
+       CREATE INDEX IF NOT EXISTS idx_adjustments_thaan ON stock_adjustments(thaan_id);
+       CREATE INDEX IF NOT EXISTS idx_expenses_created_at ON expenses(created_at);`
+    );
+    version = 6;
+    await database.runAsync(`PRAGMA user_version = ${version}`);
+  }
+
+  if (version < 7) {
+    await addColumnIfMissing(database, 'expenses', 'payment_status', "TEXT NOT NULL DEFAULT 'paid'");
+    await addColumnIfMissing(database, 'expenses', 'amount_paid', 'REAL NOT NULL DEFAULT 0');
+    version = 7;
+    await database.runAsync(`PRAGMA user_version = ${version}`);
+  }
+}
+
+// ---------- Settings ----------
+
+export type SettingKey =
+  | 'owner_pin_hash'
+  | 'owner_pin_salt'
+  | 'receipt_counter'
+  | 'device_id'
+  | 'shop_name'
+  | 'shop_phone'
+  | 'unit'
+  | 'default_credit_limit';
+
+export async function getSetting(key: SettingKey): Promise<string | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ value: string }>(
+    'SELECT value FROM settings WHERE key = ?',
+    key
+  );
+  return row?.value ?? null;
+}
+
+export async function getDeviceId(): Promise<string> {
+  const deviceId = await getSetting('device_id');
+  if (!deviceId) throw new Error('Device ID is missing');
+  return deviceId;
+}
+
+export async function setSetting(key: SettingKey, value: string): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    `INSERT INTO settings (key, value, id, device_id, created_at, synced)
+     VALUES (?, ?, ?, ?, ?, 0)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    key,
+    value,
+    Crypto.randomUUID(),
+    deviceId,
+    Date.now()
+  );
+}
+
+export async function hasOwnerPin(): Promise<boolean> {
+  const hash = await getSetting('owner_pin_hash');
+  return !!hash;
+}
+
+export async function nextReceiptNumber(): Promise<string> {
+  const current = await getSetting('receipt_counter');
+  const next = (parseInt(current ?? '0', 10) + 1).toString().padStart(6, '0');
+  await setSetting('receipt_counter', next);
+  return `RCP-${next}`;
+}
+
+// ---------- Workers ----------
+
+interface WorkerRow {
+  id: string;
+  name: string;
+  pin_hash: string;
+  pin_salt: string;
+  created_at: number;
+  is_active: number;
+}
+
+function rowToWorker(row: WorkerRow): Worker {
+  return {
+    id: row.id,
+    name: row.name,
+    pinHash: row.pin_hash,
+    pinSalt: row.pin_salt,
+    createdAt: row.created_at,
+    isActive: row.is_active === 1,
+  };
+}
+
+export async function insertWorker(worker: Worker): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    `INSERT INTO workers (id, name, pin_hash, pin_salt, created_at, is_active, device_id)
+     VALUES (?, ?, ?, ?, ?, 1, ?)`,
+    worker.id,
+    worker.name,
+    worker.pinHash,
+    worker.pinSalt,
+    worker.createdAt,
+    deviceId
+  );
+}
+
+export async function listWorkers(): Promise<Worker[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<WorkerRow>(
+    'SELECT * FROM workers ORDER BY created_at ASC'
+  );
+  return rows.map(rowToWorker);
+}
+
+export async function listActiveWorkers(): Promise<Worker[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<WorkerRow>(
+    'SELECT * FROM workers WHERE is_active = 1 ORDER BY created_at ASC'
+  );
+  return rows.map(rowToWorker);
+}
+
+export async function getWorker(id: string): Promise<Worker | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<WorkerRow>(
+    'SELECT * FROM workers WHERE id = ?',
+    id
+  );
+  return row ? rowToWorker(row) : null;
+}
+
+export async function deactivateWorker(id: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'UPDATE workers SET is_active = 0, synced = 0 WHERE id = ?',
+    id
+  );
+}
+
+export async function restoreWorker(id: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'UPDATE workers SET is_active = 1, synced = 0 WHERE id = ?',
+    id
+  );
+}
+
+export async function updateWorkerPin(
+  id: string,
+  pinHash: string,
+  pinSalt: string
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'UPDATE workers SET pin_hash = ?, pin_salt = ?, synced = 0 WHERE id = ?',
+    pinHash,
+    pinSalt,
+    id
+  );
+}
+
+export async function listSalesForWorker(workerId: string): Promise<Sale[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<SaleRow>(
+    'SELECT * FROM sales WHERE worker_id = ? ORDER BY sold_at DESC',
+    workerId
+  );
+  return rows.map(rowToSale);
+}
+
+export async function getLedgerTotals(): Promise<{ totalUdhaar: number; totalAdvance: number }> {
+  const db = await getDb();
+  const customers = await db.getAllAsync<{ id: string }>('SELECT id FROM customers');
+  let totalUdhaar = 0;
+  let totalAdvance = 0;
+  for (const c of customers) {
+    const row = await db.getFirstAsync<{ balance: number }>(
+      `SELECT COALESCE(SUM(CASE WHEN kind IN ('credit_sale', 'adjustment') THEN amount ELSE -amount END), 0) AS balance
+       FROM customer_ledger WHERE customer_id = ?`,
+      c.id
+    );
+    const balance = row?.balance ?? 0;
+    if (balance > 0) totalUdhaar += balance;
+    else if (balance < 0) totalAdvance += Math.abs(balance);
+  }
+  return { totalUdhaar, totalAdvance };
+}
+
+// ---------- Thaans ----------
+
+interface ThaanRow {
+  id: string;
+  cloth_type: string;
+  total_meters: number;
+  cost_price: number;
+  floor_price: number;
+  max_price: number;
+  created_at: number;
+  archived: number;
+  archived_at: number | null;
+}
+
+function rowToThaan(row: ThaanRow): Thaan {
+  return {
+    id: row.id,
+    clothType: row.cloth_type,
+    totalMeters: row.total_meters,
+    costPrice: row.cost_price,
+    floorPrice: row.floor_price,
+    maxPrice: row.max_price,
+    createdAt: row.created_at,
+    archived: row.archived === 1,
+    archivedAt: row.archived_at,
+  };
+}
+
+export async function insertThaan(thaan: Thaan): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    `INSERT INTO thaans (id, cloth_type, total_meters, cost_price, floor_price, max_price, created_at, archived, archived_at, device_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)`,
+    thaan.id,
+    thaan.clothType,
+    thaan.totalMeters,
+    thaan.costPrice,
+    thaan.floorPrice,
+    thaan.maxPrice,
+    thaan.createdAt,
+    deviceId
+  );
+}
+
+export async function getThaan(id: string): Promise<Thaan | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<ThaanRow>(
+    'SELECT * FROM thaans WHERE id = ?',
+    id
+  );
+  return row ? rowToThaan(row) : null;
+}
+
+export async function listThaans(): Promise<Thaan[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ThaanRow>(
+    'SELECT * FROM thaans ORDER BY created_at DESC'
+  );
+  return rows.map(rowToThaan);
+}
+
+export async function listActiveThaans(): Promise<Thaan[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ThaanRow>(
+    'SELECT * FROM thaans WHERE archived = 0 ORDER BY created_at DESC'
+  );
+  return rows.map(rowToThaan);
+}
+
+export async function listArchivedThaans(): Promise<Thaan[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ThaanRow>(
+    'SELECT * FROM thaans WHERE archived = 1 ORDER BY archived_at DESC'
+  );
+  return rows.map(rowToThaan);
+}
+
+export async function restoreThaan(id: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'UPDATE thaans SET archived = 0, archived_at = NULL, synced = 0 WHERE id = ?',
+    id
+  );
+}
+
+export async function archiveThaan(id: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'UPDATE thaans SET archived = 1, archived_at = ?, synced = 0 WHERE id = ?',
+    Date.now(),
+    id
+  );
+}
+
+export async function adjustThaanStock(input: {
+  thaanId: string;
+  actualRemaining: number;
+  reason: string;
+  adjustedBy: string;
+}): Promise<void> {
+  const db = await getDb();
+  const thaan = await getThaan(input.thaanId);
+  if (!thaan) throw new Error('Thaan not found');
+  const soldRow = await db.getFirstAsync<{ sold: number }>(
+    'SELECT COALESCE(SUM(meters), 0) AS sold FROM sales WHERE thaan_id = ?',
+    input.thaanId
+  );
+  const previousRemaining = thaan.totalMeters - (soldRow?.sold ?? 0);
+  const delta = input.actualRemaining - previousRemaining;
+  const now = Date.now();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    'UPDATE thaans SET total_meters = total_meters + ?, synced = 0 WHERE id = ?',
+    delta,
+    input.thaanId
+  );
+  await db.runAsync(
+    `INSERT INTO stock_adjustments (id, thaan_id, previous_remaining, actual_remaining, delta, reason, adjusted_by, adjusted_at, device_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    Crypto.randomUUID(),
+    input.thaanId,
+    previousRemaining,
+    input.actualRemaining,
+    delta,
+    input.reason,
+    input.adjustedBy,
+    now,
+    deviceId,
+    now
+  );
+}
+
+interface StockAdjustmentRow {
+  id: string;
+  thaan_id: string;
+  previous_remaining: number;
+  actual_remaining: number;
+  delta: number;
+  reason: string;
+  adjusted_by: string;
+  adjusted_at: number;
+}
+
+export async function listStockAdjustmentsForThaan(thaanId: string): Promise<StockAdjustment[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<StockAdjustmentRow>(
+    'SELECT * FROM stock_adjustments WHERE thaan_id = ? ORDER BY adjusted_at DESC',
+    thaanId
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    thaanId: r.thaan_id,
+    previousRemaining: r.previous_remaining,
+    actualRemaining: r.actual_remaining,
+    delta: r.delta,
+    reason: r.reason,
+    adjustedBy: r.adjusted_by,
+    adjustedAt: r.adjusted_at,
+  }));
+}
+
+// ---------- Sales ----------
+
+interface SaleRow {
+  id: string;
+  receipt_no: string;
+  thaan_id: string;
+  meters: number;
+  price: number;
+  total: number;
+  cost_price: number;
+  remaining_after: number;
+  worker_id: string;
+  worker_name: string;
+  sold_at: number;
+  thaan_snapshot_name: string;
+  thaan_snapshot_cost: number;
+  thaan_snapshot_floor: number;
+  thaan_snapshot_max: number;
+  checked_at: number | null;
+  checked_by: string | null;
+  check_note: string | null;
+  payment_type: string | null;
+  amount_paid: number | null;
+  customer_id: string | null;
+  unit: string | null;
+}
+
+function rowToSale(row: SaleRow): Sale {
+  return {
+    id: row.id,
+    receiptNo: row.receipt_no,
+    thaanId: row.thaan_id,
+    meters: row.meters,
+    price: row.price,
+    total: row.total,
+    costPrice: row.cost_price,
+    remainingAfter: row.remaining_after,
+    workerId: row.worker_id,
+    workerName: row.worker_name,
+    soldAt: row.sold_at,
+    thaanSnapshotName: row.thaan_snapshot_name,
+    thaanSnapshotCost: row.thaan_snapshot_cost,
+    thaanSnapshotFloor: row.thaan_snapshot_floor,
+    thaanSnapshotMax: row.thaan_snapshot_max,
+    checkedAt: row.checked_at,
+    checkedBy: row.checked_by,
+    checkNote: row.check_note,
+    paymentType: (row.payment_type ?? 'cash') as Sale['paymentType'],
+    amountPaid: row.amount_paid ?? row.total,
+    customerId: row.customer_id ?? null,
+    unit: (row.unit ?? 'meters') as Sale['unit'],
+  };
+}
+
+export async function insertSale(sale: Sale): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    `INSERT INTO sales (id, receipt_no, thaan_id, meters, price, total, cost_price, remaining_after, worker_id, worker_name, sold_at, thaan_snapshot_name, thaan_snapshot_cost, thaan_snapshot_floor, thaan_snapshot_max, payment_type, amount_paid, customer_id, unit, device_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sale.id,
+    sale.receiptNo,
+    sale.thaanId,
+    sale.meters,
+    sale.price,
+    sale.total,
+    sale.costPrice,
+    sale.remainingAfter,
+    sale.workerId,
+    sale.workerName,
+    sale.soldAt,
+    sale.thaanSnapshotName,
+    sale.thaanSnapshotCost,
+    sale.thaanSnapshotFloor,
+    sale.thaanSnapshotMax,
+    sale.paymentType,
+    sale.amountPaid,
+    sale.customerId,
+    sale.unit,
+    deviceId,
+    sale.soldAt
+  );
+}
+
+export async function markSaleChecked(
+  id: string,
+  checkedAt: number,
+  checkedBy: string,
+  note: string | null
+): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'UPDATE sales SET checked_at = ?, checked_by = ?, check_note = ?, synced = 0 WHERE id = ?',
+    checkedAt,
+    checkedBy,
+    note,
+    id
+  );
+}
+
+export async function getSale(id: string): Promise<Sale | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<SaleRow>(
+    'SELECT * FROM sales WHERE id = ?',
+    id
+  );
+  return row ? rowToSale(row) : null;
+}
+
+export async function listSalesForThaan(thaanId: string): Promise<Sale[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<SaleRow>(
+    'SELECT * FROM sales WHERE thaan_id = ? ORDER BY sold_at DESC',
+    thaanId
+  );
+  return rows.map(rowToSale);
+}
+
+export async function listAllSales(): Promise<Sale[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<SaleRow>(
+    'SELECT * FROM sales ORDER BY sold_at DESC'
+  );
+  return rows.map(rowToSale);
+}
+
+export async function listOversoldSales(): Promise<Sale[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<SaleRow>(
+    'SELECT * FROM sales WHERE remaining_after < 0 AND checked_at IS NULL ORDER BY sold_at DESC'
+  );
+  return rows.map(rowToSale);
+}
+
+// ---------- Register ----------
+
+interface RegisterRow {
+  id: string;
+  opened_at: number;
+  closed_at: number | null;
+  opened_by: string | null;
+  closed_by: string | null;
+}
+
+function rowToRegister(row: RegisterRow): RegisterSession {
+  return {
+    id: row.id,
+    openedAt: row.opened_at,
+    closedAt: row.closed_at,
+    openedBy: row.opened_by,
+    closedBy: row.closed_by,
+  };
+}
+
+export async function openRegister(id: string, openedAt: number, openedBy: string): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    'INSERT INTO register_sessions (id, opened_at, closed_at, opened_by, closed_by, device_id, created_at) VALUES (?, ?, NULL, ?, NULL, ?, ?)',
+    id,
+    openedAt,
+    openedBy,
+    deviceId,
+    openedAt
+  );
+}
+
+export async function closeRegister(id: string, closedAt: number, closedBy: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    'UPDATE register_sessions SET closed_at = ?, closed_by = ?, synced = 0 WHERE id = ?',
+    closedAt,
+    closedBy,
+    id
+  );
+}
+
+export async function getActiveRegister(): Promise<RegisterSession | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<RegisterRow>(
+    'SELECT * FROM register_sessions WHERE closed_at IS NULL ORDER BY opened_at DESC LIMIT 1'
+  );
+  return row ? rowToRegister(row) : null;
+}
+
+export async function listRegisterSessions(): Promise<RegisterSession[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<RegisterRow>(
+    'SELECT * FROM register_sessions ORDER BY opened_at DESC'
+  );
+  return rows.map(rowToRegister);
+}
+
+export async function getSalesBetween(from: number, to: number): Promise<Sale[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<SaleRow>(
+    'SELECT * FROM sales WHERE sold_at >= ? AND sold_at <= ? ORDER BY sold_at DESC',
+    from,
+    to
+  );
+  return rows.map(rowToSale);
+}
+
+export async function getRegisterSession(id: string): Promise<RegisterSession | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<RegisterRow>(
+    'SELECT * FROM register_sessions WHERE id = ?',
+    id
+  );
+  return row ? rowToRegister(row) : null;
+}
+
+export async function getSalesForSession(session: RegisterSession): Promise<Sale[]> {
+  const from = session.openedAt;
+  const to = session.closedAt ?? Date.now();
+  return getSalesBetween(from, to);
+}
+
+// ---------- Customers (Khata) ----------
+
+interface CustomerRow {
+  id: string;
+  name: string;
+  phone: string | null;
+  credit_limit: number;
+  created_at: number;
+}
+
+export interface CheckoutInput {
+  sale: Sale;
+  customerId: string | null;
+  amountPaid: number;
+}
+
+export async function checkoutSale(input: CheckoutInput): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  const now = Date.now();
+  const creditDue = input.sale.paymentType === 'cash' ? 0 : input.sale.total - input.amountPaid;
+  await db.withTransactionAsync(async () => {
+    await insertSale(input.sale);
+    if (input.customerId && creditDue > 0) {
+      await db.runAsync(
+        `INSERT INTO customer_ledger (id, customer_id, kind, amount, sale_id, receipt_no, note, worker_name, created_at, device_id)
+         VALUES (?, ?, 'credit_sale', ?, ?, ?, NULL, ?, ?, ?)`,
+        Crypto.randomUUID(),
+        input.customerId,
+        creditDue,
+        input.sale.id,
+        input.sale.receiptNo,
+        input.sale.workerName,
+        now,
+        deviceId
+      );
+    }
+  });
+}
+
+export async function insertCustomer(customer: Customer): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    `INSERT INTO customers (id, name, phone, credit_limit, created_at, device_id)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    customer.id,
+    customer.name,
+    customer.phone,
+    customer.creditLimit,
+    customer.createdAt,
+    deviceId
+  );
+}
+
+export async function listCustomers(): Promise<CustomerWithBalance[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<CustomerRow & { balance: number }>(
+    `SELECT c.*, COALESCE((
+       SELECT SUM(CASE WHEN kind IN ('credit_sale', 'adjustment') THEN amount ELSE -amount END)
+       FROM customer_ledger WHERE customer_id = c.id
+     ), 0) AS balance
+     FROM customers c
+     ORDER BY c.name ASC`
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    phone: r.phone,
+    creditLimit: r.credit_limit,
+    createdAt: r.created_at,
+    balance: r.balance,
+  }));
+}
+
+export async function getCustomer(id: string): Promise<Customer | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<CustomerRow>(
+    'SELECT * FROM customers WHERE id = ?',
+    id
+  );
+  return row
+    ? {
+        id: row.id,
+        name: row.name,
+        phone: row.phone,
+        creditLimit: row.credit_limit,
+        createdAt: row.created_at,
+      }
+    : null;
+}
+
+export async function getCustomerBalance(customerId: string): Promise<number> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ balance: number }>(
+    `SELECT COALESCE(SUM(CASE WHEN kind IN ('credit_sale', 'adjustment') THEN amount ELSE -amount END), 0) AS balance
+     FROM customer_ledger WHERE customer_id = ?`,
+    customerId
+  );
+  return row?.balance ?? 0;
+}
+
+export async function listLedgerForCustomer(customerId: string): Promise<CustomerLedgerEntry[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{
+    id: string;
+    customer_id: string;
+    kind: string;
+    amount: number;
+    sale_id: string | null;
+    receipt_no: string | null;
+    note: string | null;
+    worker_name: string | null;
+    created_at: number;
+  }>(
+    'SELECT * FROM customer_ledger WHERE customer_id = ? ORDER BY created_at DESC',
+    customerId
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    customerId: r.customer_id,
+    kind: r.kind as LedgerEntryKind,
+    amount: r.amount,
+    saleId: r.sale_id,
+    receiptNo: r.receipt_no,
+    note: r.note,
+    workerName: r.worker_name,
+    createdAt: r.created_at,
+  }));
+}
+
+export async function recordCustomerPayment(input: {
+  customerId: string;
+  amount: number;
+  note: string | null;
+  workerName: string;
+  kind?: LedgerEntryKind;
+}): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    `INSERT INTO customer_ledger (id, customer_id, kind, amount, sale_id, receipt_no, note, worker_name, created_at, device_id)
+     VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)`,
+    Crypto.randomUUID(),
+    input.customerId,
+    input.kind ?? 'payment',
+    input.amount,
+    input.note,
+    input.workerName,
+    Date.now(),
+    deviceId
+  );
+}
+
+// ---------- Expenses & Suppliers ----------
+
+interface ExpenseRow {
+  id: string;
+  category: string;
+  party_name: string | null;
+  broker_name: string | null;
+  commission_amount: number;
+  amount: number;
+  note: string | null;
+  created_by: string | null;
+  created_at: number;
+  payment_status: string | null;
+  amount_paid: number | null;
+}
+
+function rowToExpense(row: ExpenseRow): Expense {
+  return {
+    id: row.id,
+    category: row.category as ExpenseCategory,
+    partyName: row.party_name,
+    brokerName: row.broker_name,
+    commissionAmount: row.commission_amount,
+    amount: row.amount,
+    note: row.note,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    paymentStatus: (row.payment_status ?? 'paid') as Expense['paymentStatus'],
+    amountPaid: row.amount_paid ?? row.amount,
+  };
+}
+
+export async function insertExpense(expense: Expense): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    `INSERT INTO expenses (id, category, party_name, broker_name, commission_amount, amount, note, created_by, created_at, device_id, payment_status, amount_paid)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    expense.id,
+    expense.category,
+    expense.partyName,
+    expense.brokerName,
+    expense.commissionAmount,
+    expense.amount,
+    expense.note,
+    expense.createdBy,
+    expense.createdAt,
+    deviceId,
+    expense.paymentStatus,
+    expense.amountPaid
+  );
+}
+
+export async function recordExpensePayment(expenseId: string, amount: number): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE expenses SET amount_paid = amount_paid + ?, synced = 0 WHERE id = ?',
+      amount,
+      expenseId
+    );
+    await db.runAsync(
+      'UPDATE expenses SET payment_status = ? WHERE id = ? AND amount_paid >= amount',
+      'paid',
+      expenseId
+    );
+  });
+}
+
+export async function listExpenses(): Promise<Expense[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ExpenseRow>(
+    'SELECT * FROM expenses ORDER BY created_at DESC'
+  );
+  return rows.map(rowToExpense);
+}
+
+// ---------- Shop settings (whitelabel) ----------
+
+export type ShopSettingKey = 'shop_name' | 'shop_phone' | 'unit' | 'default_credit_limit';
+
+export async function getShopSetting(key: ShopSettingKey): Promise<string | null> {
+  return getSetting(key as SettingKey);
+}
+
+export async function setShopSetting(key: ShopSettingKey, value: string): Promise<void> {
+  await setSetting(key as SettingKey, value);
+}
