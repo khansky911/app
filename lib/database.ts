@@ -4,10 +4,17 @@ import type { Thaan, Sale, RegisterSession, Worker, StockAdjustment, Customer, C
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
+// Set when a migration fails; the startup UI reads it to show a visible error
+// instead of a silent crash. Cleared on a successful retry.
+export let migrationError: string | null = null;
+
 export function getDb(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = openAndMigrate().catch((e) => {
       dbPromise = null;
+      if (e instanceof Error && e.message.startsWith('[sync-v8]')) {
+        migrationError = e.message;
+      }
       throw e;
     });
   }
@@ -18,7 +25,17 @@ async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
   const database = await SQLite.openDatabaseAsync('thaan_store.db');
   await database.execAsync(PRAGMA);
   await database.execAsync(SCHEMA);
-  await runMigrations(database);
+  try {
+    await runMigrations(database);
+  } catch (e) {
+    // v4+ migrations are transactional: a failure rolls everything back,
+    // user_version stays put, and the next launch retries cleanly. Surface
+    // the error instead of swallowing it.
+    const msg = e instanceof Error ? e.message : String(e);
+    migrationError = `[sync-v8] Migration failed at v8: ${msg}`;
+    throw new Error(migrationError);
+  }
+  migrationError = null;
   return database;
 }
 
@@ -136,10 +153,12 @@ const SCHEMA = `
   );
 `;
 
-const LATEST_VERSION = 7;
+const LATEST_VERSION = 8;
 
-const SYNC_TABLES = [
-  'settings',
+// Tables that carry business data and are synced through the outbox.
+// `settings` is deliberately excluded: it holds the owner PIN hash and salt,
+// which must never leave the device.
+export const SYNC_TABLES = [
   'workers',
   'thaans',
   'sales',
@@ -149,6 +168,8 @@ const SYNC_TABLES = [
   'customer_ledger',
   'expenses',
 ] as const;
+
+export type SyncTableName = (typeof SYNC_TABLES)[number];
 
 async function columnExists(
   database: SQLite.SQLiteDatabase,
@@ -222,6 +243,8 @@ async function backfillSyncColumns(
   }
 }
 
+const SYNC_TABLES_LEGACY = ['settings', ...SYNC_TABLES] as const;
+
 async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
   const result = await database.getFirstAsync<{ user_version: number }>(
     'PRAGMA user_version'
@@ -230,6 +253,10 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
 
   if (version >= LATEST_VERSION) return;
 
+  // v1-v3 are kept tolerant on purpose: they only add optional display
+  // columns. From v4 onward a failed migration aborts startup with the error
+  // surfaced to the UI — the version is NOT bumped on failure, so the next
+  // launch retries the same migration against the unchanged data.
   if (version < 1) {
     try {
       await addColumnIfMissing(database, 'thaans', 'archived', 'INTEGER NOT NULL DEFAULT 0');
@@ -281,7 +308,7 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
   }
 
   if (version < 4) {
-    for (const table of SYNC_TABLES) {
+    for (const table of SYNC_TABLES_LEGACY) {
       await addColumnIfMissing(database, table, 'id', 'TEXT');
       await addColumnIfMissing(database, table, 'device_id', 'TEXT');
       await addColumnIfMissing(database, table, 'created_at', 'INTEGER NOT NULL DEFAULT 0');
@@ -323,6 +350,71 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
     version = 7;
     await database.runAsync(`PRAGMA user_version = ${version}`);
   }
+
+  if (version < 8) {
+    // Outbox + sync plumbing. Runs inside one transaction: either every
+    // statement lands and the version bumps, or everything rolls back and the
+    // error propagates to the startup screen. Re-running is safe.
+    await database.withTransactionAsync(async () => {
+      await database.execAsync(
+        `CREATE TABLE IF NOT EXISTS outbox (
+          id TEXT PRIMARY KEY NOT NULL,
+          table_name TEXT NOT NULL,
+          row_id TEXT NOT NULL,
+          op TEXT NOT NULL DEFAULT 'upsert',
+          payload TEXT NOT NULL,
+          idempotency_key TEXT NOT NULL UNIQUE,
+          created_at INTEGER NOT NULL,
+          attempts INTEGER NOT NULL DEFAULT 0,
+          last_error TEXT,
+          status TEXT NOT NULL DEFAULT 'pending'
+        );
+        CREATE INDEX IF NOT EXISTS idx_outbox_status ON outbox(status, created_at);
+
+        CREATE TABLE IF NOT EXISTS sync_meta (
+          key TEXT PRIMARY KEY NOT NULL,
+          value TEXT NOT NULL
+        );
+
+        ALTER TABLE workers ADD COLUMN deleted_at INTEGER;
+        ALTER TABLE thaans ADD COLUMN deleted_at INTEGER;
+        ALTER TABLE customers ADD COLUMN deleted_at INTEGER;
+        ALTER TABLE register_sessions ADD COLUMN deleted_at INTEGER;
+        ALTER TABLE stock_adjustments ADD COLUMN deleted_at INTEGER;
+        ALTER TABLE sales ADD COLUMN deleted_at INTEGER;
+        ALTER TABLE customer_ledger ADD COLUMN deleted_at INTEGER;
+        ALTER TABLE expenses ADD COLUMN deleted_at INTEGER;
+        ALTER TABLE outbox ADD COLUMN deleted_at INTEGER;`
+      );
+      await database.execAsync(
+        'CREATE INDEX IF NOT EXISTS idx_ledger_sale ON customer_ledger(sale_id);'
+      );
+      // Owner-viewable PIN hints are removed entirely: owner can reset a
+      // worker PIN but never view it.
+      await database.runAsync(
+        "DELETE FROM settings WHERE key = 'worker_pin_hints'"
+      );
+      // One-time backfill of pre-sync rows into the outbox. The UNIQUE
+      // idempotency key makes a second run a no-op.
+      const deviceIdRow = await database.getFirstAsync<{ value: string }>(
+        "SELECT value FROM settings WHERE key = 'device_id'"
+      );
+      const deviceId = deviceIdRow?.value ?? 'unknown';
+      for (const table of SYNC_TABLES) {
+        await database.runAsync(
+          `INSERT OR IGNORE INTO outbox (id, table_name, row_id, op, payload, idempotency_key, created_at)
+           SELECT ?, ?, t.id, 'upsert', '{}', ?, COALESCE(t.created_at, 0)
+           FROM ${table} t
+           WHERE t.deleted_at IS NULL`,
+          Crypto.randomUUID(),
+          table,
+          `v8-backfill:${deviceId}:${table}`
+        );
+      }
+    });
+    version = 8;
+    await database.runAsync(`PRAGMA user_version = ${version}`);
+  }
 }
 
 // ---------- Settings ----------
@@ -335,8 +427,7 @@ export type SettingKey =
   | 'shop_name'
   | 'shop_phone'
   | 'unit'
-  | 'default_credit_limit'
-  | 'worker_pin_hints';
+  | 'default_credit_limit';
 
 export async function getSetting(key: SettingKey): Promise<string | null> {
   const db = await getDb();
@@ -377,7 +468,11 @@ export async function nextReceiptNumber(): Promise<string> {
   const current = await getSetting('receipt_counter');
   const next = (parseInt(current ?? '0', 10) + 1).toString().padStart(6, '0');
   await setSetting('receipt_counter', next);
-  return `RCP-${next}`;
+  // Device prefix keeps receipt numbers unique when two phones sell offline
+  // against the same counter range; the server keeps its own sequence later.
+  const deviceId = await getDeviceId();
+  const deviceTag = deviceId.replace(/-/g, '').slice(0, 4).toUpperCase();
+  return `RCP-${deviceTag}-${next}`;
 }
 
 // ---------- Workers ----------
@@ -405,16 +500,19 @@ function rowToWorker(row: WorkerRow): Worker {
 export async function insertWorker(worker: Worker): Promise<void> {
   const db = await getDb();
   const deviceId = await getDeviceId();
-  await db.runAsync(
-    `INSERT INTO workers (id, name, pin_hash, pin_salt, created_at, is_active, device_id)
-     VALUES (?, ?, ?, ?, ?, 1, ?)`,
-    worker.id,
-    worker.name,
-    worker.pinHash,
-    worker.pinSalt,
-    worker.createdAt,
-    deviceId
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO workers (id, name, pin_hash, pin_salt, created_at, is_active, device_id)
+       VALUES (?, ?, ?, ?, ?, 1, ?)`,
+      worker.id,
+      worker.name,
+      worker.pinHash,
+      worker.pinSalt,
+      worker.createdAt,
+      deviceId
+    );
+    await enqueueOutbox(db, 'workers', worker.id, 'upsert', null);
+  });
 }
 
 export async function listWorkers(): Promise<Worker[]> {
@@ -444,18 +542,24 @@ export async function getWorker(id: string): Promise<Worker | null> {
 
 export async function deactivateWorker(id: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    'UPDATE workers SET is_active = 0, synced = 0 WHERE id = ?',
-    id
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE workers SET is_active = 0, synced = 0 WHERE id = ?',
+      id
+    );
+    await enqueueOutbox(db, 'workers', id, 'upsert', null);
+  });
 }
 
 export async function restoreWorker(id: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    'UPDATE workers SET is_active = 1, synced = 0 WHERE id = ?',
-    id
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE workers SET is_active = 1, synced = 0 WHERE id = ?',
+      id
+    );
+    await enqueueOutbox(db, 'workers', id, 'upsert', null);
+  });
 }
 
 export async function updateWorkerPin(
@@ -464,40 +568,16 @@ export async function updateWorkerPin(
   pinSalt: string
 ): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    'UPDATE workers SET pin_hash = ?, pin_salt = ?, synced = 0 WHERE id = ?',
-    pinHash,
-    pinSalt,
-    id
-  );
-}
-
-// Owner-viewable PIN registry (plain-text copy stored in settings; the salted
-// hash on the worker row remains the only verification path). Keyed by worker
-// id so removed workers' entries can be pruned and their PINs reused.
-export async function getWorkerPinHints(): Promise<Record<string, string>> {
-  const raw = await getSetting('worker_pin_hints');
-  if (!raw) return {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
-
-export async function setWorkerPinHint(workerId: string, pin: string): Promise<void> {
-  const hints = await getWorkerPinHints();
-  hints[workerId] = pin;
-  await setSetting('worker_pin_hints', JSON.stringify(hints));
-}
-
-export async function removeWorkerPinHint(workerId: string): Promise<void> {
-  const hints = await getWorkerPinHints();
-  if (workerId in hints) {
-    delete hints[workerId];
-    await setSetting('worker_pin_hints', JSON.stringify(hints));
-  }
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE workers SET pin_hash = ?, pin_salt = ?, synced = 0 WHERE id = ?',
+      pinHash,
+      pinSalt,
+      id
+    );
+    // Only the new salted hash leaves the device — never the PIN itself.
+    await enqueueOutbox(db, 'workers', id, 'upsert', null);
+  });
 }
 
 export async function listSalesForWorker(workerId: string): Promise<Sale[]> {
@@ -558,18 +638,21 @@ function rowToThaan(row: ThaanRow): Thaan {
 export async function insertThaan(thaan: Thaan): Promise<void> {
   const db = await getDb();
   const deviceId = await getDeviceId();
-  await db.runAsync(
-    `INSERT INTO thaans (id, cloth_type, total_meters, cost_price, floor_price, max_price, created_at, archived, archived_at, device_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)`,
-    thaan.id,
-    thaan.clothType,
-    thaan.totalMeters,
-    thaan.costPrice,
-    thaan.floorPrice,
-    thaan.maxPrice,
-    thaan.createdAt,
-    deviceId
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO thaans (id, cloth_type, total_meters, cost_price, floor_price, max_price, created_at, archived, archived_at, device_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?)`,
+      thaan.id,
+      thaan.clothType,
+      thaan.totalMeters,
+      thaan.costPrice,
+      thaan.floorPrice,
+      thaan.maxPrice,
+      thaan.createdAt,
+      deviceId
+    );
+    await enqueueOutbox(db, 'thaans', thaan.id, 'upsert', null);
+  });
 }
 
 export async function getThaan(id: string): Promise<Thaan | null> {
@@ -607,19 +690,25 @@ export async function listArchivedThaans(): Promise<Thaan[]> {
 
 export async function restoreThaan(id: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    'UPDATE thaans SET archived = 0, archived_at = NULL, synced = 0 WHERE id = ?',
-    id
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE thaans SET archived = 0, archived_at = NULL, synced = 0 WHERE id = ?',
+      id
+    );
+    await enqueueOutbox(db, 'thaans', id, 'upsert', null);
+  });
 }
 
 export async function archiveThaan(id: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    'UPDATE thaans SET archived = 1, archived_at = ?, synced = 0 WHERE id = ?',
-    Date.now(),
-    id
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE thaans SET archived = 1, archived_at = ?, synced = 0 WHERE id = ?',
+      Date.now(),
+      id
+    );
+    await enqueueOutbox(db, 'thaans', id, 'upsert', null);
+  });
 }
 
 export async function adjustThaanStock(input: {
@@ -639,25 +728,32 @@ export async function adjustThaanStock(input: {
   const delta = input.actualRemaining - previousRemaining;
   const now = Date.now();
   const deviceId = await getDeviceId();
-  await db.runAsync(
-    'UPDATE thaans SET total_meters = total_meters + ?, synced = 0 WHERE id = ?',
-    delta,
-    input.thaanId
-  );
-  await db.runAsync(
-    `INSERT INTO stock_adjustments (id, thaan_id, previous_remaining, actual_remaining, delta, reason, adjusted_by, adjusted_at, device_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    Crypto.randomUUID(),
-    input.thaanId,
-    previousRemaining,
-    input.actualRemaining,
-    delta,
-    input.reason,
-    input.adjustedBy,
-    now,
-    deviceId,
-    now
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE thaans SET total_meters = total_meters + ?, synced = 0 WHERE id = ?',
+      delta,
+      input.thaanId
+    );
+    const adjustmentId = Crypto.randomUUID();
+    await db.runAsync(
+      `INSERT INTO stock_adjustments (id, thaan_id, previous_remaining, actual_remaining, delta, reason, adjusted_by, adjusted_at, device_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      adjustmentId,
+      input.thaanId,
+      previousRemaining,
+      input.actualRemaining,
+      delta,
+      input.reason,
+      input.adjustedBy,
+      now,
+      deviceId,
+      now
+    );
+    // The adjustment entry is the correction record; the thaan row rides
+    // along so the server can refresh its meter count from the same batch.
+    await enqueueOutbox(db, 'stock_adjustments', adjustmentId, 'upsert', null);
+    await enqueueOutbox(db, 'thaans', input.thaanId, 'upsert', null);
+  });
 }
 
 interface StockAdjustmentRow {
@@ -780,13 +876,16 @@ export async function markSaleChecked(
   note: string | null
 ): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    'UPDATE sales SET checked_at = ?, checked_by = ?, check_note = ?, synced = 0 WHERE id = ?',
-    checkedAt,
-    checkedBy,
-    note,
-    id
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE sales SET checked_at = ?, checked_by = ?, check_note = ?, synced = 0 WHERE id = ?',
+      checkedAt,
+      checkedBy,
+      note,
+      id
+    );
+    await enqueueOutbox(db, 'sales', id, 'upsert', null);
+  });
 }
 
 export async function getSale(id: string): Promise<Sale | null> {
@@ -846,24 +945,30 @@ function rowToRegister(row: RegisterRow): RegisterSession {
 export async function openRegister(id: string, openedAt: number, openedBy: string): Promise<void> {
   const db = await getDb();
   const deviceId = await getDeviceId();
-  await db.runAsync(
-    'INSERT INTO register_sessions (id, opened_at, closed_at, opened_by, closed_by, device_id, created_at) VALUES (?, ?, NULL, ?, NULL, ?, ?)',
-    id,
-    openedAt,
-    openedBy,
-    deviceId,
-    openedAt
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'INSERT INTO register_sessions (id, opened_at, closed_at, opened_by, closed_by, device_id, created_at) VALUES (?, ?, NULL, ?, NULL, ?, ?)',
+      id,
+      openedAt,
+      openedBy,
+      deviceId,
+      openedAt
+    );
+    await enqueueOutbox(db, 'register_sessions', id, 'upsert', null);
+  });
 }
 
 export async function closeRegister(id: string, closedAt: number, closedBy: string): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    'UPDATE register_sessions SET closed_at = ?, closed_by = ?, synced = 0 WHERE id = ?',
-    closedAt,
-    closedBy,
-    id
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE register_sessions SET closed_at = ?, closed_by = ?, synced = 0 WHERE id = ?',
+      closedAt,
+      closedBy,
+      id
+    );
+    await enqueueOutbox(db, 'register_sessions', id, 'upsert', null);
+  });
 }
 
 export async function getActiveRegister(): Promise<RegisterSession | null> {
@@ -930,11 +1035,13 @@ export async function checkoutSale(input: CheckoutInput): Promise<void> {
   const creditDue = input.sale.paymentType === 'cash' ? 0 : input.sale.total - input.amountPaid;
   await db.withTransactionAsync(async () => {
     await insertSale(input.sale);
+    await enqueueOutbox(db, 'sales', input.sale.id, 'upsert', null);
     if (input.customerId && creditDue > 0) {
+      const ledgerId = Crypto.randomUUID();
       await db.runAsync(
         `INSERT INTO customer_ledger (id, customer_id, kind, amount, sale_id, receipt_no, note, worker_name, created_at, device_id)
          VALUES (?, ?, 'credit_sale', ?, ?, ?, NULL, ?, ?, ?)`,
-        Crypto.randomUUID(),
+        ledgerId,
         input.customerId,
         creditDue,
         input.sale.id,
@@ -943,6 +1050,7 @@ export async function checkoutSale(input: CheckoutInput): Promise<void> {
         now,
         deviceId
       );
+      await enqueueOutbox(db, 'customer_ledger', ledgerId, 'upsert', null);
     }
   });
 }
@@ -950,16 +1058,19 @@ export async function checkoutSale(input: CheckoutInput): Promise<void> {
 export async function insertCustomer(customer: Customer): Promise<void> {
   const db = await getDb();
   const deviceId = await getDeviceId();
-  await db.runAsync(
-    `INSERT INTO customers (id, name, phone, credit_limit, created_at, device_id)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    customer.id,
-    customer.name,
-    customer.phone,
-    customer.creditLimit,
-    customer.createdAt,
-    deviceId
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO customers (id, name, phone, credit_limit, created_at, device_id)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      customer.id,
+      customer.name,
+      customer.phone,
+      customer.creditLimit,
+      customer.createdAt,
+      deviceId
+    );
+    await enqueueOutbox(db, 'customers', customer.id, 'upsert', null);
+  });
 }
 
 export async function listCustomers(): Promise<CustomerWithBalance[]> {
@@ -1047,18 +1158,22 @@ export async function recordCustomerPayment(input: {
 }): Promise<void> {
   const db = await getDb();
   const deviceId = await getDeviceId();
-  await db.runAsync(
-    `INSERT INTO customer_ledger (id, customer_id, kind, amount, sale_id, receipt_no, note, worker_name, created_at, device_id)
-     VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`,
-    Crypto.randomUUID(),
-    input.customerId,
-    input.kind ?? 'payment',
-    input.amount,
-    input.note,
-    input.workerName,
-    Date.now(),
-    deviceId
-  );
+  const entryId = Crypto.randomUUID();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO customer_ledger (id, customer_id, kind, amount, sale_id, receipt_no, note, worker_name, created_at, device_id)
+       VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`,
+      entryId,
+      input.customerId,
+      input.kind ?? 'payment',
+      input.amount,
+      input.note,
+      input.workerName,
+      Date.now(),
+      deviceId
+    );
+    await enqueueOutbox(db, 'customer_ledger', entryId, 'upsert', null);
+  });
 }
 
 // ---------- Expenses & Suppliers ----------
@@ -1148,4 +1263,118 @@ export async function getShopSetting(key: ShopSettingKey): Promise<string | null
 
 export async function setShopSetting(key: ShopSettingKey, value: string): Promise<void> {
   await setSetting(key as SettingKey, value);
+}
+
+// ---------- Outbox (offline-first sync queue) ----------
+
+export type OutboxStatus = 'pending' | 'synced' | 'failed';
+
+export interface OutboxCounts {
+  pending: number;
+  synced: number;
+  failed: number;
+}
+
+// Enqueues a row for upload with a deterministic idempotency key. Safe to
+// call twice for the same row+op: the second insert is ignored.
+export async function enqueueOutbox(
+  db: SQLite.SQLiteDatabase,
+  tableName: SyncTableName,
+  rowId: string,
+  op: 'upsert' | 'delete',
+  payload: unknown
+): Promise<void> {
+  const deviceId = await getDeviceId();
+  const key = `${op}:${deviceId}:${tableName}:${rowId}`;
+  await db.runAsync(
+    `INSERT OR IGNORE INTO outbox (id, table_name, row_id, op, payload, idempotency_key, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    Crypto.randomUUID(),
+    tableName,
+    rowId,
+    op,
+    JSON.stringify(payload ?? null),
+    key,
+    Date.now()
+  );
+}
+
+// Reads the current row and overwrites the outbox payload so the latest
+// state of an unsynced row is what gets uploaded. Returns false when there
+// is no matching pending row (e.g. already uploaded).
+async function refreshPendingPayload(
+  db: SQLite.SQLiteDatabase,
+  tableName: SyncTableName,
+  rowId: string
+): Promise<boolean> {
+  const updated = await db.runAsync(
+    `UPDATE outbox SET payload = (
+       SELECT COALESCE((SELECT json_object('row_id', id) FROM ${tableName} WHERE id = ?), '{}')
+     ), created_at = CASE WHEN created_at > ? THEN created_at ELSE ? END
+     WHERE table_name = ? AND row_id = ? AND status = 'pending'`,
+    rowId,
+    Date.now(),
+    Date.now(),
+    tableName,
+    rowId
+  );
+  return updated.changes > 0;
+}
+
+export async function getOutboxCounts(): Promise<OutboxCounts> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ status: string; n: number }>(
+    'SELECT status, COUNT(*) AS n FROM outbox GROUP BY status'
+  );
+  const counts: OutboxCounts = { pending: 0, synced: 0, failed: 0 };
+  for (const r of rows) {
+    if (r.status === 'pending') counts.pending = r.n;
+    else if (r.status === 'synced') counts.synced = r.n;
+    else if (r.status === 'failed') counts.failed = r.n;
+  }
+  return counts;
+}
+
+export interface OutboxItem {
+  id: string;
+  tableName: SyncTableName;
+  rowId: string;
+  op: 'upsert' | 'delete';
+  payload: string;
+  idempotencyKey: string;
+  createdAt: number;
+  attempts: number;
+  lastError: string | null;
+  status: OutboxStatus;
+}
+
+export async function listOutbox(limit = 50): Promise<OutboxItem[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{
+    id: string;
+    table_name: string;
+    row_id: string;
+    op: string;
+    payload: string;
+    idempotency_key: string;
+    created_at: number;
+    attempts: number;
+    last_error: string | null;
+    status: string;
+  }>(
+    `SELECT * FROM outbox ORDER BY created_at DESC LIMIT ?`,
+    limit
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    tableName: r.table_name as SyncTableName,
+    rowId: r.row_id,
+    op: r.op as 'upsert' | 'delete',
+    payload: r.payload,
+    idempotencyKey: r.idempotency_key,
+    createdAt: r.created_at,
+    attempts: r.attempts,
+    lastError: r.last_error,
+    status: r.status as OutboxStatus,
+  }));
 }
