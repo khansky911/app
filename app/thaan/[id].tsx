@@ -61,7 +61,7 @@ export default function ThaanDetailScreen() {
   const [showArchivePin, setShowArchivePin] = useState(false);
   const [showAdjust, setShowAdjust] = useState(false);
   const [adjustments, setAdjustments] = useState<StockAdjustment[]>([]);
-  const qrCardRef = useRef<View>(null);
+  const qrCardRef = useRef<React.ComponentRef<typeof View> | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;

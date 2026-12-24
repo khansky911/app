@@ -46,8 +46,8 @@ export default function ReceiptScreen() {
   const [showOwnerPin, setShowOwnerPin] = useState(false);
   const [showOwnerView, setShowOwnerView] = useState(false);
 
-  const customerRef = useRef<View>(null);
-  const ownerRef = useRef<View>(null);
+  const customerRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const ownerRef = useRef<React.ComponentRef<typeof View> | null>(null);
 
   const load = useCallback(async () => {
     if (!saleId) return;
@@ -92,7 +92,7 @@ export default function ReceiptScreen() {
   );
 
   const shareImage = async (
-    ref: React.RefObject<View | null>,
+    ref: React.RefObject<React.ComponentRef<typeof View> | null>,
     label: string
   ) => {
     if (Platform.OS === 'web') {

@@ -77,9 +77,9 @@ export default function SellScreen() {
     load();
   }, [load]);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const fieldYs = useRef<Record<string, number>>({});
-  const inputRefs = useRef<Record<string, TextInput | null>>({});
+  const inputRefs = useRef<Record<string, React.ComponentRef<typeof TextInput> | null>>({});
 
   if (!params.thaanId) {
     return <NoSelectionScreen />;
@@ -248,8 +248,6 @@ export default function SellScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
-          scrollToOverflowEnabled={false}
-          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTop: false }}
         >
           <View style={styles.thaanCard}>
             <View style={styles.thaanCardRow}>

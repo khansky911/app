@@ -113,7 +113,7 @@ export default function ThaansScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         ListEmptyComponent={
-          loading ? null : (
+          loading ? undefined : (
             <View style={styles.empty}>
               <View style={styles.emptyIcon}>
                 <PackageOpen size={40} color="#94A3B8" strokeWidth={1.5} />

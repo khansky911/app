@@ -223,7 +223,7 @@ export default function HistoryScreen() {
                   </TouchableOpacity>
                 )}
               </View>
-            ) : null
+            ) : undefined
           }
           renderItem={({ item }) => {
             const thaan = thaanMap[item.thaanId];

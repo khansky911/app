@@ -260,7 +260,7 @@ export default function ExpensesScreen() {
                 Record supplier purchases and shop expenses here.
               </Text>
             </View>
-          ) : null
+          ) : undefined
         }
       />
 
