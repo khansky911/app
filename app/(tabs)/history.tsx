@@ -181,12 +181,16 @@ export default function HistoryScreen() {
             sales.length > 0 ? (
               <View style={styles.summaryBar}>
                 <View style={styles.summaryItem}>
-                  <Text style={styles.summaryValue}>{formatPKR(grandTotal)}</Text>
+                  <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                    {formatPKR(grandTotal)}
+                  </Text>
                   <Text style={styles.summaryLabel}>Total Sales</Text>
                 </View>
                 <View style={styles.summaryDivider} />
                 <View style={styles.summaryItem}>
-                  <Text style={styles.summaryValue}>{formatMeters(totalMeters)}</Text>
+                  <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                    {formatMeters(totalMeters)}
+                  </Text>
                   <Text style={styles.summaryLabel}>Total Meters</Text>
                 </View>
                 {profitVisible ? (
@@ -198,6 +202,9 @@ export default function HistoryScreen() {
                           styles.summaryValue,
                           { color: totalProfit >= 0 ? '#059669' : totalProfit === 0 ? '#64748B' : '#DC2626' },
                         ]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.7}
                       >
                         {formatPKR(totalProfit)}
                       </Text>
@@ -279,12 +286,14 @@ export default function HistoryScreen() {
                       </View>
                     ) : null}
                   </View>
-                  <Text style={styles.saleTotal}>{formatPKR(item.total)}</Text>
+                  <Text style={styles.saleTotal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                    {formatPKR(item.total)}
+                  </Text>
                   <Text style={styles.saleMeta}>
                     {formatMeters(item.meters)} · {formatPKR(item.price)}/m
                   </Text>
                   {profitVisible ? (
-                    <Text style={[styles.saleProfit, { color: plColor }]}>
+                    <Text style={[styles.saleProfit, { color: plColor }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                       {plLabel}: {saleProfit > 0 ? '+' : ''}{formatPKR(saleProfit)}
                     </Text>
                   ) : null}
@@ -437,12 +446,14 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     marginBottom: 16,
   },
-  summaryItem: { flex: 1, alignItems: 'center' },
+  summaryItem: { flex: 1, alignItems: 'center', minWidth: 0 },
   summaryValue: {
     fontSize: 18,
     fontWeight: '700',
     color: '#0F172A',
     fontFamily: 'Inter-Bold',
+    flexShrink: 1,
+    textAlign: 'center',
   },
   summaryLabel: {
     fontSize: 12,
@@ -467,6 +478,8 @@ const styles = StyleSheet.create({
     color: '#64748B',
     fontFamily: 'Inter-Regular',
     marginTop: 3,
+    flexWrap: 'wrap',
+    flexDirection: 'row',
   },
   saleCard: {
     flexDirection: 'row',
@@ -514,7 +527,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Medium',
     marginTop: 2,
   },
-  saleCardRight: { alignItems: 'flex-end', gap: 3, flexShrink: 1, maxWidth: '45%' },
+  saleCardRight: { alignItems: 'flex-end', gap: 3, flexShrink: 1, maxWidth: '55%', minWidth: 0 },
   badgeRow: {
     flexDirection: 'row',
     gap: 4,
@@ -579,6 +592,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     fontFamily: 'Inter-Bold',
     textAlign: 'right',
+    flexShrink: 1,
   },
   saleMeta: {
     fontSize: 11,

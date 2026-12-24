@@ -335,7 +335,8 @@ export type SettingKey =
   | 'shop_name'
   | 'shop_phone'
   | 'unit'
-  | 'default_credit_limit';
+  | 'default_credit_limit'
+  | 'worker_pin_hints';
 
 export async function getSetting(key: SettingKey): Promise<string | null> {
   const db = await getDb();
@@ -469,6 +470,34 @@ export async function updateWorkerPin(
     pinSalt,
     id
   );
+}
+
+// Owner-viewable PIN registry (plain-text copy stored in settings; the salted
+// hash on the worker row remains the only verification path). Keyed by worker
+// id so removed workers' entries can be pruned and their PINs reused.
+export async function getWorkerPinHints(): Promise<Record<string, string>> {
+  const raw = await getSetting('worker_pin_hints');
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function setWorkerPinHint(workerId: string, pin: string): Promise<void> {
+  const hints = await getWorkerPinHints();
+  hints[workerId] = pin;
+  await setSetting('worker_pin_hints', JSON.stringify(hints));
+}
+
+export async function removeWorkerPinHint(workerId: string): Promise<void> {
+  const hints = await getWorkerPinHints();
+  if (workerId in hints) {
+    delete hints[workerId];
+    await setSetting('worker_pin_hints', JSON.stringify(hints));
+  }
 }
 
 export async function listSalesForWorker(workerId: string): Promise<Sale[]> {
@@ -1020,7 +1049,7 @@ export async function recordCustomerPayment(input: {
   const deviceId = await getDeviceId();
   await db.runAsync(
     `INSERT INTO customer_ledger (id, customer_id, kind, amount, sale_id, receipt_no, note, worker_name, created_at, device_id)
-     VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`,
     Crypto.randomUUID(),
     input.customerId,
     input.kind ?? 'payment',

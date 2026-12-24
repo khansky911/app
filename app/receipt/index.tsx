@@ -22,6 +22,7 @@ import {
   AlertTriangle,
   MessageCircle,
   Printer,
+  ChevronLeft,
 } from 'lucide-react-native';
 import { getThaan, getSale, getCustomer, getShopSetting } from '@/lib/database';
 import { formatPKR, formatMeters, formatDateTime } from '@/lib/format';
@@ -166,7 +167,18 @@ export default function ReceiptScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace('/(tabs)/thaans');
+          }}
+          activeOpacity={0.7}
+        >
+          <ChevronLeft size={22} color="#64748B" strokeWidth={2} />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>Receipt</Text>
+        <View style={styles.headerSpacer} />
       </View>
 
       <ScrollView
@@ -384,19 +396,31 @@ const styles = StyleSheet.create({
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { color: '#64748B', fontFamily: 'Inter-Regular' },
   header: {
+    flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 17,
     fontWeight: '700',
     color: '#0F172A',
     fontFamily: 'Inter-Bold',
+    flex: 1,
+    textAlign: 'center',
   },
+  headerSpacer: { width: 40 },
   scroll: { padding: 20, paddingBottom: 40 },
   successBanner: { alignItems: 'center', paddingVertical: 20, marginBottom: 8 },
   successIcon: {

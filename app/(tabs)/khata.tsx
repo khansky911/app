@@ -56,6 +56,7 @@ export default function CustomersScreen() {
   const [payFor, setPayFor] = useState<CustomerWithBalance | null>(null);
   const [payAmount, setPayAmount] = useState('');
   const [payError, setPayError] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -109,7 +110,7 @@ export default function CustomersScreen() {
   }, []);
 
   const handleRecordPayment = async () => {
-    if (!payFor) return;
+    if (!payFor || paying) return;
     setPayError(null);
     const balance = payFor.balance;
     let amount: number;
@@ -122,6 +123,7 @@ export default function CustomersScreen() {
       setPayError('Enter a payment amount greater than zero.');
       return;
     }
+    setPaying(true);
     try {
       if (balance < 0) {
         // Settling an advance: refund/payout reduces what we owe (raises balance toward 0)
@@ -144,8 +146,13 @@ export default function CustomersScreen() {
       setPayAmount('');
       setPayMode('full');
       await load();
-    } catch {
+    } catch (e) {
+      if (__DEV__) {
+        console.warn('[Khata] recordCustomerPayment failed:', e);
+      }
       setPayError('Could not record the payment. Try again.');
+    } finally {
+      setPaying(false);
     }
   };
 
@@ -403,10 +410,14 @@ export default function CustomersScreen() {
               <BusyButton
                 style={styles.confirmBtn}
                 onPress={handleRecordPayment}
-                disabled={saving}
+                disabled={paying}
               >
                 <Text style={styles.confirmText}>
-                  {payFor && payFor.balance < 0 ? 'Settle Advance' : 'Record Payment'}
+                  {paying
+                    ? 'Saving...'
+                    : payFor && payFor.balance < 0
+                      ? 'Settle Advance'
+                      : 'Record Payment'}
                 </Text>
               </BusyButton>
             </View>

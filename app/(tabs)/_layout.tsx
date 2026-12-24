@@ -28,12 +28,13 @@ export default function TabLayout() {
           borderTopWidth: 1,
           paddingBottom: 4,
           paddingTop: 6,
-          height: 60,
+          height: 64,
         },
         tabBarLabelStyle: {
           fontFamily: 'Inter-Medium',
-          fontSize: 11,
+          fontSize: 10,
         },
+        tabBarAllowFontScaling: false,
       }}
     >
       <Tabs.Screen

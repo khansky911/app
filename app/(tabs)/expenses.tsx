@@ -110,23 +110,21 @@ export default function ExpensesScreen() {
     }
     let paymentStatus: ExpensePaymentStatus = 'paid';
     let amountPaid = amountNum;
-    if (category === 'purchase') {
-      if (payMode === 'credit') {
-        paymentStatus = 'credit';
-        amountPaid = 0;
-      } else if (payMode === 'partial') {
-        const paidNum = Number(parseAmountInput(paidNow));
-        if (!paidNow.trim() || isNaN(paidNum) || paidNum <= 0) {
-          setError('Enter the amount paid now.');
-          return;
-        }
-        if (paidNum >= amountNum) {
-          setError('Partial payment must be less than the total. Use Paid in Full instead.');
-          return;
-        }
-        paymentStatus = 'partial';
-        amountPaid = paidNum;
+    if (payMode === 'credit') {
+      paymentStatus = 'credit';
+      amountPaid = 0;
+    } else if (payMode === 'partial') {
+      const paidNum = Number(parseAmountInput(paidNow));
+      if (!paidNow.trim() || isNaN(paidNum) || paidNum <= 0) {
+        setError('Enter the amount paid now.');
+        return;
       }
+      if (paidNum >= amountNum) {
+        setError('Partial payment must be less than the total. Use Paid in Full instead.');
+        return;
+      }
+      paymentStatus = 'partial';
+      amountPaid = paidNum;
     }
     setSaving(true);
     try {
@@ -176,7 +174,7 @@ export default function ExpensesScreen() {
             {item.commissionAmount > 0 ? ` · commission ${formatPKR(item.commissionAmount)}` : ''}
           </Text>
         ) : null}
-        {item.category === 'purchase' && item.paymentStatus !== 'paid' ? (
+        {item.paymentStatus !== 'paid' ? (
           <View style={styles.payStatusRow}>
             <Text
               style={[
@@ -185,7 +183,7 @@ export default function ExpensesScreen() {
               ]}
             >
               {item.paymentStatus === 'credit'
-                ? 'Full credit (Udhaar) — unpaid'
+                ? `Full credit (Udhaar) — unpaid${item.category === 'purchase' ? ' supplier' : ''}`
                 : `Paid ${formatPKR(item.amountPaid)} · ${formatPKR(remaining)} remaining`}
             </Text>
           </View>
@@ -314,41 +312,41 @@ export default function ExpensesScreen() {
               placeholder="e.g. 25,000"
               placeholderTextColor="#CBD5E1"
             />
+            <Text style={styles.label}>Payment</Text>
+            <View style={styles.catRow}>
+              {(
+                [
+                  { key: 'paid', label: 'Paid in Full' },
+                  { key: 'partial', label: 'Partial' },
+                  { key: 'credit', label: 'Full Credit' },
+                ] as { key: PayMode; label: string }[]
+              ).map((p) => (
+                <TouchableOpacity
+                  key={p.key}
+                  style={[styles.catBtn, payMode === p.key && styles.catBtnActive]}
+                  onPress={() => setPayMode(p.key)}
+                >
+                  <Text style={[styles.catBtnText, payMode === p.key && styles.catBtnTextActive]}>
+                    {p.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {payMode === 'partial' ? (
+              <View>
+                <Text style={styles.label}>Amount paid now (Rs)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={paidNow}
+                  onChangeText={(v) => setPaidNow(formatAmountInput(v))}
+                  keyboardType="numeric"
+                  placeholder="e.g. 10,000"
+                  placeholderTextColor="#CBD5E1"
+                />
+              </View>
+            ) : null}
             {category === 'purchase' ? (
               <>
-                <Text style={styles.label}>Payment</Text>
-                <View style={styles.catRow}>
-                  {(
-                    [
-                      { key: 'paid', label: 'Paid in Full' },
-                      { key: 'partial', label: 'Partial' },
-                      { key: 'credit', label: 'Full Credit' },
-                    ] as { key: PayMode; label: string }[]
-                  ).map((p) => (
-                    <TouchableOpacity
-                      key={p.key}
-                      style={[styles.catBtn, payMode === p.key && styles.catBtnActive]}
-                      onPress={() => setPayMode(p.key)}
-                    >
-                      <Text style={[styles.catBtnText, payMode === p.key && styles.catBtnTextActive]}>
-                        {p.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                {payMode === 'partial' ? (
-                  <View>
-                    <Text style={styles.label}>Amount paid now (Rs)</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={paidNow}
-                      onChangeText={(v) => setPaidNow(formatAmountInput(v))}
-                      keyboardType="numeric"
-                      placeholder="e.g. 10,000"
-                      placeholderTextColor="#CBD5E1"
-                    />
-                  </View>
-                ) : null}
                 <Text style={styles.label}>Aarati (broker) name — optional</Text>
                 <TextInput
                   style={styles.input}

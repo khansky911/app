@@ -79,6 +79,7 @@ export default function SellScreen() {
 
   const scrollRef = useRef<ScrollView>(null);
   const fieldYs = useRef<Record<string, number>>({});
+  const inputRefs = useRef<Record<string, TextInput | null>>({});
 
   if (!params.thaanId) {
     return <NoSelectionScreen />;
@@ -135,8 +136,13 @@ export default function SellScreen() {
     const fieldY = fieldYs.current[key];
     const cardY = fieldYs.current.formCard ?? 0;
     if (fieldY != null) {
-      scrollRef.current?.scrollTo({ y: Math.max(0, cardY + fieldY - 100), animated: true });
+      scrollRef.current?.scrollTo({ y: Math.max(0, cardY + fieldY - 120), animated: true });
     }
+  };
+  const focusField = (key: string) => () => {
+    scrollToField(key);
+    // Re-scroll after layout settles so the field clears the keyboard
+    setTimeout(() => scrollToField(key), 250);
   };
 
   const completeSale = async () => {
@@ -240,6 +246,10 @@ export default function SellScreen() {
           ref={scrollRef}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          scrollToOverflowEnabled={false}
+          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTop: false }}
         >
           <View style={styles.thaanCard}>
             <View style={styles.thaanCardRow}>
@@ -308,10 +318,13 @@ export default function SellScreen() {
               </View>
               <View style={styles.inputWrap}>
                 <TextInput
+                  ref={(r) => {
+                    inputRefs.current.meters = r;
+                  }}
                   style={styles.input}
                   value={meters}
                   onChangeText={setMeters}
-                  onFocus={() => scrollToField('meters')}
+                  onFocus={focusField('meters')}
                   keyboardType="decimal-pad"
                   placeholder="e.g. 2.5"
                   placeholderTextColor="#CBD5E1"
@@ -332,10 +345,13 @@ export default function SellScreen() {
               </View>
               <View style={styles.inputWrap}>
                 <TextInput
+                  ref={(r) => {
+                    inputRefs.current.price = r;
+                  }}
                   style={styles.input}
                   value={price}
                   onChangeText={(v) => setPrice(formatAmountInput(v))}
-                  onFocus={() => scrollToField('price')}
+                  onFocus={focusField('price')}
                   keyboardType="numeric"
                   placeholder="e.g. 450"
                   placeholderTextColor="#CBD5E1"
@@ -345,7 +361,10 @@ export default function SellScreen() {
             </View>
 
             {metersNum > 0 && priceNum > 0 ? (
-              <View style={styles.totalBox}>
+              <View
+                style={styles.totalBox}
+                onLayout={recordFieldY('totalBox')}
+              >
                 <Text style={styles.totalLabel}>Total</Text>
                 <Text style={styles.totalValue}>{formatPKR(total)}</Text>
               </View>
@@ -419,14 +438,17 @@ export default function SellScreen() {
                     </ScrollView>
                   </View>
                   {paymentType === 'partial' ? (
-                    <View>
+                    <View onLayout={recordFieldY('amountPaid')}>
                       <Text style={styles.subLabel}>Amount paid now</Text>
                       <View style={styles.inputWrap}>
                         <TextInput
+                          ref={(r) => {
+                            inputRefs.current.amountPaid = r;
+                          }}
                           style={styles.input}
                           value={amountPaid}
                           onChangeText={(v) => setAmountPaid(formatAmountInput(v))}
-                          onFocus={() => scrollToField('payment')}
+                          onFocus={focusField('amountPaid')}
                           keyboardType="numeric"
                           placeholder="e.g. 2,000"
                           placeholderTextColor="#CBD5E1"

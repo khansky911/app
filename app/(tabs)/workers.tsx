@@ -31,6 +31,9 @@ import {
   deactivateWorker,
   restoreWorker,
   updateWorkerPin,
+  getWorkerPinHints,
+  setWorkerPinHint,
+  removeWorkerPinHint,
 } from '@/lib/database';
 import { hashPin, isPinUnique } from '@/lib/crypto';
 import { shortId } from '@/lib/format';
@@ -56,9 +59,11 @@ export default function WorkersScreen() {
   const [newPin, setNewPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinSaving, setPinSaving] = useState(false);
+  const [pinHints, setPinHints] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     await refreshWorkers();
+    setPinHints(await getWorkerPinHints());
   }, [refreshWorkers]);
 
   useFocusEffect(
@@ -91,14 +96,16 @@ export default function WorkersScreen() {
       return;
     }
     const { hash, salt } = await hashPin(pin);
+    const id = shortId('W', Crypto.randomUUID());
     await insertWorker({
-      id: shortId('W', Crypto.randomUUID()),
+      id,
       isActive: true,
       name: trimmedName,
       pinHash: hash,
       pinSalt: salt,
       createdAt: Date.now(),
     });
+    await setWorkerPinHint(id, pin);
     await refreshWorkers();
     setSaving(false);
     setShowAdd(false);
@@ -128,15 +135,18 @@ export default function WorkersScreen() {
     }
     const { hash, salt } = await hashPin(newPin);
     await updateWorkerPin(pinFor.id, hash, salt);
+    await setWorkerPinHint(pinFor.id, newPin);
     setPinSaving(false);
     setPinFor(null);
     setNewPin('');
     setPinError(null);
+    await load();
   };
 
   const confirmDeactivate = async () => {
     if (!deactivating) return;
     await deactivateWorker(deactivating.id);
+    await removeWorkerPinHint(deactivating.id);
     setDeactivating(null);
     await refreshWorkers();
   };
@@ -228,6 +238,11 @@ export default function WorkersScreen() {
                   )}
                 </View>
                 <Text style={styles.cardId}>{item.id}</Text>
+                {pinHints[item.id] ? (
+                  <Text style={styles.cardPin}>PIN: {pinHints[item.id]}</Text>
+                ) : (
+                  <Text style={styles.cardPinMuted}>PIN set by worker sign-in</Text>
+                )}
                 <Text style={styles.cardHistoryHint}>Tap to view history</Text>
               </View>
               <ChevronRight size={18} color="#CBD5E1" strokeWidth={2} />
@@ -306,6 +321,14 @@ export default function WorkersScreen() {
             <Text style={styles.pinForName}>
               {pinFor ? pinFor.name : ''}
             </Text>
+            {pinFor && pinHints[pinFor.id] ? (
+              <View style={styles.currentPinRow}>
+                <KeyRound size={14} color="#64748B" strokeWidth={2} />
+                <Text style={styles.currentPinText}>
+                  Current PIN: {pinHints[pinFor.id]}
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>New PIN (4 digits)</Text>
               <TextInput
@@ -589,6 +612,18 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Medium',
     marginTop: 2,
   },
+  cardPin: {
+    fontSize: 12,
+    color: '#2563EB',
+    fontFamily: 'Inter-SemiBold',
+    marginTop: 2,
+  },
+  cardPinMuted: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontFamily: 'Inter-Regular',
+    marginTop: 2,
+  },
   inactiveBadge: {
     backgroundColor: '#F1F5F9',
     paddingHorizontal: 8,
@@ -622,7 +657,23 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter-SemiBold',
     color: '#2563EB',
-    marginBottom: 16,
+    marginBottom: 8,
+  },
+  currentPinRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    alignSelf: 'flex-start',
+    marginBottom: 8,
+  },
+  currentPinText: {
+    fontSize: 13,
+    color: '#334155',
+    fontFamily: 'Inter-SemiBold',
   },
   sheetActions: { flexDirection: 'row', gap: 10 },
   cancelBtn: {
