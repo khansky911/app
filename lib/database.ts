@@ -469,7 +469,9 @@ export type SettingKey =
   | 'shop_name'
   | 'shop_phone'
   | 'unit'
-  | 'default_credit_limit';
+  | 'default_credit_limit'
+  | 'pin_failed_attempts'
+  | 'pin_locked_until';
 
 export async function getSetting(key: SettingKey): Promise<string | null> {
   const db = await getDb();
@@ -504,6 +506,73 @@ export async function setSetting(key: SettingKey, value: string): Promise<void> 
 export async function hasOwnerPin(): Promise<boolean> {
   const hash = await getSetting('owner_pin_hash');
   return !!hash;
+}
+
+// PIN attempt throttling that survives an app restart. The counter and the
+// lock deadline live in the settings table so closing the app cannot reset it.
+export async function getPinLockState(): Promise<{
+  attempts: number;
+  lockedUntil: number;
+}> {
+  const [attempts, lockedUntil] = await Promise.all([
+    getSetting('pin_failed_attempts'),
+    getSetting('pin_locked_until'),
+  ]);
+  return {
+    attempts: parseInt(attempts ?? '0', 10) || 0,
+    lockedUntil: parseInt(lockedUntil ?? '0', 10) || 0,
+  };
+}
+
+export async function savePinFailure(): Promise<void> {
+  const { attempts } = await getPinLockState();
+  const next = attempts + 1;
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  const lockUntil = next >= 5 ? Date.now() + 30000 : 0;
+  await db.runAsync(
+    `INSERT INTO settings (key, value, id, device_id, created_at, synced)
+     VALUES (?, ?, ?, ?, ?, 1)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    'pin_failed_attempts',
+    String(next),
+    Crypto.randomUUID(),
+    deviceId,
+    Date.now()
+  );
+  await db.runAsync(
+    `INSERT INTO settings (key, value, id, device_id, created_at, synced)
+     VALUES (?, ?, ?, ?, ?, 1)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    'pin_locked_until',
+    String(lockUntil),
+    Crypto.randomUUID(),
+    deviceId,
+    Date.now()
+  );
+}
+
+export async function clearPinFailures(): Promise<void> {
+  const db = await getDb();
+  const deviceId = await getDeviceId();
+  await db.runAsync(
+    `INSERT INTO settings (key, value, id, device_id, created_at, synced)
+     VALUES (?, '0', ?, ?, ?, 1)
+     ON CONFLICT(key) DO UPDATE SET value = '0'`,
+    'pin_failed_attempts',
+    Crypto.randomUUID(),
+    deviceId,
+    Date.now()
+  );
+  await db.runAsync(
+    `INSERT INTO settings (key, value, id, device_id, created_at, synced)
+     VALUES (?, '0', ?, ?, ?, 1)
+     ON CONFLICT(key) DO UPDATE SET value = '0'`,
+    'pin_locked_until',
+    Crypto.randomUUID(),
+    deviceId,
+    Date.now()
+  );
 }
 
 export async function nextReceiptNumber(): Promise<string> {

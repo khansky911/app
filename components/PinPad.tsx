@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect, memo } from 'react';
+import { useState, useCallback, useEffect, memo } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,11 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Delete } from 'lucide-react-native';
+import {
+  getPinLockState,
+  savePinFailure,
+  clearPinFailures,
+} from '@/lib/database';
 
 interface PinPadProps {
   length?: number;
@@ -27,21 +32,22 @@ export const PinPad = memo(function PinPad({
 }: PinPadProps) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [attempts, setAttempts] = useState(0);
   const [lockedUntil, setLockedUntil] = useState(0);
   const [countdown, setCountdown] = useState(0);
+  const [ready, setReady] = useState(!enableLockout);
 
-  const pinRef = useRef('');
-  const verifyingRef = useRef(false);
-  const onCompleteRef = useRef(onComplete);
-  const errorMessageRef = useRef(errorMessage);
-  const enableLockoutRef = useRef(enableLockout);
-  const lockedUntilRef = useRef(0);
-
-  onCompleteRef.current = onComplete;
-  errorMessageRef.current = errorMessage;
-  enableLockoutRef.current = enableLockout;
-  lockedUntilRef.current = lockedUntil;
+  useEffect(() => {
+    if (!enableLockout) return;
+    let active = true;
+    getPinLockState().then((s) => {
+      if (!active) return;
+      setLockedUntil(s.lockedUntil);
+      setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [enableLockout]);
 
   useEffect(() => {
     if (lockedUntil <= 0) return;
@@ -49,7 +55,6 @@ export const PinPad = memo(function PinPad({
       const remaining = Math.ceil((lockedUntil - Date.now()) / 1000);
       if (remaining <= 0) {
         setLockedUntil(0);
-        setAttempts(0);
         setCountdown(0);
         setError(null);
       } else {
@@ -65,52 +70,39 @@ export const PinPad = memo(function PinPad({
 
   const handlePress = useCallback(
     (digit: string) => {
-      if (lockedUntilRef.current > 0 && Date.now() < lockedUntilRef.current) return;
+      if (lockedUntil > 0 && Date.now() < lockedUntil) return;
       setError(null);
-      const current = pinRef.current;
-      if (current.length >= length) return;
-      const next = current + digit;
-      pinRef.current = next;
+      if (pin.length >= length) return;
+      const next = pin + digit;
       setPin(next);
       if (next.length === length) {
-        pinRef.current = '';
         setPin('');
-        if (!verifyingRef.current) {
-          verifyingRef.current = true;
-          Promise.resolve(onCompleteRef.current(next))
-            .then((ok) => {
-              verifyingRef.current = false;
-              if (!ok) {
-                setError(errorMessageRef.current);
-                if (enableLockoutRef.current) {
-                  setAttempts((a) => {
-                    const nextA = a + 1;
-                    if (nextA >= 5) {
-                      setLockedUntil(Date.now() + 30000);
-                    }
-                    return nextA;
-                  });
-                }
-              }
-            })
-            .catch(() => {
-              verifyingRef.current = false;
-              setError(errorMessageRef.current);
-            });
-        }
+        Promise.resolve(onComplete(next))
+          .then(async (ok) => {
+            if (ok) {
+              if (enableLockout) await clearPinFailures();
+              return;
+            }
+            setError(errorMessage);
+            if (enableLockout) {
+              await savePinFailure();
+              const s = await getPinLockState();
+              setLockedUntil(s.lockedUntil);
+            }
+          })
+          .catch(() => {
+            setError(errorMessage);
+          });
       }
     },
-    [length]
+    [length, pin, onComplete, errorMessage, enableLockout, lockedUntil]
   );
 
   const handleBackspace = useCallback(() => {
-    if (lockedUntilRef.current > 0 && Date.now() < lockedUntilRef.current) return;
+    if (lockedUntil > 0 && Date.now() < lockedUntil) return;
     setError(null);
-    const current = pinRef.current;
-    const next = current.slice(0, -1);
-    pinRef.current = next;
-    setPin(next);
-  }, []);
+    setPin((p) => p.slice(0, -1));
+  }, [lockedUntil]);
 
   return (
     <View style={styles.container}>
@@ -137,7 +129,7 @@ export const PinPad = memo(function PinPad({
       <PinKeyGrid
         onDigit={handlePress}
         onBackspace={handleBackspace}
-        disabled={isLocked}
+        disabled={isLocked || !ready}
       />
     </View>
   );
