@@ -290,7 +290,7 @@ export default function WorkersScreen() {
         onRequestClose={() => setPinFor(null)}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.overlay}
         >
           <ScrollView
@@ -364,7 +364,7 @@ export default function WorkersScreen() {
 
       <Modal visible={showAdd} transparent animationType="fade" onRequestClose={() => setShowAdd(false)}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.overlay}
         >
           <ScrollView

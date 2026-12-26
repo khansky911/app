@@ -331,6 +331,8 @@ export default function SessionDetailScreen() {
                             { color: bColor },
                           ]}
                           numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.7}
                         >
                           {b.totalProfit > 0 ? '+' : ''}
                           {formatPKR(b.totalProfit)}
@@ -613,6 +615,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0F172A',
     fontFamily: 'Inter-Bold',
+    flexShrink: 1,
   },
   breakdownId: {
     fontSize: 11,
@@ -623,7 +626,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
-  breakdownStat: { flex: 1 },
+  breakdownStat: { flex: 1, minWidth: 0 },
   breakdownStatLabel: {
     fontSize: 10,
     color: '#94A3B8',
@@ -649,7 +652,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   saleCardLast: { marginBottom: 0 },
-  saleCardLeft: { flex: 1 },
+  saleCardLeft: { flex: 1, minWidth: 0 },
   saleCloth: {
     fontSize: 14,
     fontWeight: '700',
@@ -674,7 +677,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Medium',
     marginTop: 2,
   },
-  saleCardRight: { alignItems: 'flex-end', gap: 3 },
+  saleCardRight: { alignItems: 'flex-end', gap: 3, flexShrink: 0, marginLeft: 8, maxWidth: '55%' },
   badgeRow: {
     flexDirection: 'row',
     gap: 4,

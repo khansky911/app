@@ -327,7 +327,7 @@ export default function CustomersScreen() {
         onRequestClose={() => setPayFor(null)}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.overlay}
         >
           <ScrollView
@@ -603,7 +603,7 @@ const styles = StyleSheet.create({
   sheetScroll: {
     width: '100%',
     maxWidth: 380,
-    flexGrow: 0,
+    maxHeight: '80%',
   },
   sheetScrollContent: { flexGrow: 1 },
   sheet: {

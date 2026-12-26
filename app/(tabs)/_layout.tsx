@@ -10,9 +10,11 @@ import {
 } from 'lucide-react-native';
 import { useApp } from '@/context/AppContext';
 import { View, StyleSheet, ViewStyle, type ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function TabLayout() {
   const { activeRegister, user } = useApp();
+  const insets = useSafeAreaInsets();
   const registerOpen = !!activeRegister;
   const isOwner = user?.role === 'owner';
 
@@ -26,9 +28,11 @@ export default function TabLayout() {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#E2E8F0',
           borderTopWidth: 1,
-          paddingBottom: 4,
+          // Android gesture-nav bars overlap a fixed-height bar; pad the bar
+          // with the real inset so tab buttons never sit under it.
+          paddingBottom: Math.max(4, insets.bottom),
           paddingTop: 6,
-          height: 64,
+          height: 64 + Math.max(0, insets.bottom - 4),
         },
         tabBarLabelStyle: {
           fontFamily: 'Inter-Medium',
