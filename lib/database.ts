@@ -167,6 +167,7 @@ export const SYNC_TABLES = [
   'customers',
   'customer_ledger',
   'expenses',
+  'expense_payments',
 ] as const;
 
 export type SyncTableName = (typeof SYNC_TABLES)[number];
@@ -376,6 +377,20 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
           value TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS expense_payments (
+          id TEXT PRIMARY KEY NOT NULL,
+          expense_id TEXT NOT NULL,
+          amount REAL NOT NULL,
+          paid_by TEXT,
+          note TEXT,
+          created_at INTEGER NOT NULL,
+          device_id TEXT,
+          synced INTEGER NOT NULL DEFAULT 0,
+          deleted_at INTEGER,
+          FOREIGN KEY (expense_id) REFERENCES expenses(id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_expense_payments_expense ON expense_payments(expense_id);
+
         ALTER TABLE workers ADD COLUMN deleted_at INTEGER;
         ALTER TABLE thaans ADD COLUMN deleted_at INTEGER;
         ALTER TABLE customers ADD COLUMN deleted_at INTEGER;
@@ -409,6 +424,27 @@ async function runMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
           Crypto.randomUUID(),
           table,
           `v8-backfill:${deviceId}:${table}`
+        );
+      }
+      // Seed one payment entry per existing expense so the derived total paid
+      // matches the old amount_paid column. Deterministic id: re-running the
+      // migration cannot duplicate it.
+      await database.runAsync(
+        `INSERT OR IGNORE INTO expense_payments (id, expense_id, amount, paid_by, note, created_at, device_id)
+         SELECT 'v8-seed-' || id, id, COALESCE(amount_paid, amount), created_by, 'Recorded before sync', created_at, device_id
+         FROM expenses
+         WHERE deleted_at IS NULL AND COALESCE(amount_paid, 0) > 0`
+      );
+      for (const row of await database.getAllAsync<{ id: string }>(
+        "SELECT id FROM expense_payments WHERE id LIKE 'v8-seed-%'"
+      )) {
+        await database.runAsync(
+          `INSERT OR IGNORE INTO outbox (id, table_name, row_id, op, payload, idempotency_key, created_at)
+           VALUES (?, 'expense_payments', ?, 'upsert', '{}', ?, ?)`,
+          Crypto.randomUUID(),
+          row.id,
+          `v8-backfill:${deviceId}:expense_payments:${row.id}`,
+          Date.now()
         );
       }
     });
@@ -1211,35 +1247,60 @@ function rowToExpense(row: ExpenseRow): Expense {
 export async function insertExpense(expense: Expense): Promise<void> {
   const db = await getDb();
   const deviceId = await getDeviceId();
-  await db.runAsync(
-    `INSERT INTO expenses (id, category, party_name, broker_name, commission_amount, amount, note, created_by, created_at, device_id, payment_status, amount_paid)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    expense.id,
-    expense.category,
-    expense.partyName,
-    expense.brokerName,
-    expense.commissionAmount,
-    expense.amount,
-    expense.note,
-    expense.createdBy,
-    expense.createdAt,
-    deviceId,
-    expense.paymentStatus,
-    expense.amountPaid
-  );
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO expenses (id, category, party_name, broker_name, commission_amount, amount, note, created_by, created_at, device_id, payment_status, amount_paid)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      expense.id,
+      expense.category,
+      expense.partyName,
+      expense.brokerName,
+      expense.commissionAmount,
+      expense.amount,
+      expense.note,
+      expense.createdBy,
+      expense.createdAt,
+      deviceId,
+      expense.paymentStatus,
+      expense.amountPaid
+    );
+    await enqueueOutbox(db, 'expenses', expense.id, 'upsert', null);
+    // The initial payment (full or partial) becomes its own append-only
+    // entry so paid totals are always derived, never overwritten.
+    if (expense.amountPaid > 0) {
+      const paymentId = Crypto.randomUUID();
+      await db.runAsync(
+        `INSERT INTO expense_payments (id, expense_id, amount, paid_by, note, created_at, device_id)
+         VALUES (?, ?, ?, ?, NULL, ?, ?)`,
+        paymentId,
+        expense.id,
+        expense.amountPaid,
+        expense.createdBy,
+        expense.createdAt,
+        deviceId
+      );
+      await enqueueOutbox(db, 'expense_payments', paymentId, 'upsert', null);
+    }
+  });
 }
 
 export async function recordExpensePayment(expenseId: string, amount: number): Promise<void> {
   const db = await getDb();
+  const deviceId = await getDeviceId();
+  const paymentId = Crypto.randomUUID();
   await db.withTransactionAsync(async () => {
     await db.runAsync(
-      'UPDATE expenses SET amount_paid = amount_paid + ?, synced = 0 WHERE id = ?',
+      `INSERT INTO expense_payments (id, expense_id, amount, paid_by, note, created_at, device_id)
+       VALUES (?, ?, ?, NULL, NULL, ?, ?)`,
+      paymentId,
+      expenseId,
       amount,
-      expenseId
+      Date.now(),
+      deviceId
     );
+    await enqueueOutbox(db, 'expense_payments', paymentId, 'upsert', null);
     await db.runAsync(
-      'UPDATE expenses SET payment_status = ? WHERE id = ? AND amount_paid >= amount',
-      'paid',
+      'UPDATE expenses SET synced = 0 WHERE id = ?',
       expenseId
     );
   });
@@ -1247,10 +1308,29 @@ export async function recordExpensePayment(expenseId: string, amount: number): P
 
 export async function listExpenses(): Promise<Expense[]> {
   const db = await getDb();
-  const rows = await db.getAllAsync<ExpenseRow>(
-    'SELECT * FROM expenses ORDER BY created_at DESC'
+  const rows = await db.getAllAsync<ExpenseRow & { total_paid: number | null }>(
+    `SELECT e.*, COALESCE((
+       SELECT SUM(amount) FROM expense_payments p
+       WHERE p.expense_id = e.id AND p.deleted_at IS NULL
+     ), 0) AS total_paid
+     FROM expenses e
+     WHERE e.deleted_at IS NULL
+     ORDER BY e.created_at DESC`
   );
-  return rows.map(rowToExpense);
+  return rows.map((row) => {
+    const paid = row.total_paid ?? 0;
+    const total = row.amount;
+    return {
+      ...rowToExpense(row),
+      // amount_paid is now derived from the payment ledger; status follows it.
+      amountPaid: paid,
+      paymentStatus: (paid <= 0
+        ? 'credit'
+        : paid >= total
+          ? 'paid'
+          : 'partial') as Expense['paymentStatus'],
+    };
+  });
 }
 
 // ---------- Shop settings (whitelabel) ----------

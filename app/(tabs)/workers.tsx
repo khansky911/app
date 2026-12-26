@@ -31,9 +31,6 @@ import {
   deactivateWorker,
   restoreWorker,
   updateWorkerPin,
-  getWorkerPinHints,
-  setWorkerPinHint,
-  removeWorkerPinHint,
 } from '@/lib/database';
 import { hashPin, isPinUnique } from '@/lib/crypto';
 import { shortId } from '@/lib/format';
@@ -59,11 +56,9 @@ export default function WorkersScreen() {
   const [newPin, setNewPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinSaving, setPinSaving] = useState(false);
-  const [pinHints, setPinHints] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     await refreshWorkers();
-    setPinHints(await getWorkerPinHints());
   }, [refreshWorkers]);
 
   useFocusEffect(
@@ -96,16 +91,14 @@ export default function WorkersScreen() {
       return;
     }
     const { hash, salt } = await hashPin(pin);
-    const id = shortId('W', Crypto.randomUUID());
     await insertWorker({
-      id,
+      id: shortId('W', Crypto.randomUUID()),
       isActive: true,
       name: trimmedName,
       pinHash: hash,
       pinSalt: salt,
       createdAt: Date.now(),
     });
-    await setWorkerPinHint(id, pin);
     await refreshWorkers();
     setSaving(false);
     setShowAdd(false);
@@ -135,7 +128,6 @@ export default function WorkersScreen() {
     }
     const { hash, salt } = await hashPin(newPin);
     await updateWorkerPin(pinFor.id, hash, salt);
-    await setWorkerPinHint(pinFor.id, newPin);
     setPinSaving(false);
     setPinFor(null);
     setNewPin('');
@@ -146,7 +138,6 @@ export default function WorkersScreen() {
   const confirmDeactivate = async () => {
     if (!deactivating) return;
     await deactivateWorker(deactivating.id);
-    await removeWorkerPinHint(deactivating.id);
     setDeactivating(null);
     await refreshWorkers();
   };
@@ -238,11 +229,7 @@ export default function WorkersScreen() {
                   )}
                 </View>
                 <Text style={styles.cardId}>{item.id}</Text>
-                {pinHints[item.id] ? (
-                  <Text style={styles.cardPin}>PIN: {pinHints[item.id]}</Text>
-                ) : (
-                  <Text style={styles.cardPinMuted}>PIN set by worker sign-in</Text>
-                )}
+                <Text style={styles.cardPinMuted}>PIN hidden — use the key icon to reset</Text>
                 <Text style={styles.cardHistoryHint}>Tap to view history</Text>
               </View>
               <ChevronRight size={18} color="#CBD5E1" strokeWidth={2} />
@@ -321,11 +308,11 @@ export default function WorkersScreen() {
             <Text style={styles.pinForName}>
               {pinFor ? pinFor.name : ''}
             </Text>
-            {pinFor && pinHints[pinFor.id] ? (
+            {pinFor && !pinFor.isActive ? (
               <View style={styles.currentPinRow}>
-                <KeyRound size={14} color="#64748B" strokeWidth={2} />
+                <ShieldCheck size={14} color="#64748B" strokeWidth={2} />
                 <Text style={styles.currentPinText}>
-                  Current PIN: {pinHints[pinFor.id]}
+                  This worker is removed. Restore them first to let them sign in with the new PIN.
                 </Text>
               </View>
             ) : null}
@@ -671,9 +658,10 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   currentPinText: {
-    fontSize: 13,
+    flex: 1,
+    fontSize: 12,
     color: '#334155',
-    fontFamily: 'Inter-SemiBold',
+    fontFamily: 'Inter-Medium',
   },
   sheetActions: { flexDirection: 'row', gap: 10 },
   cancelBtn: {

@@ -9,8 +9,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, Store, Ruler, Shield } from 'lucide-react-native';
-import { getShopSetting, setShopSetting } from '@/lib/database';
+import { ChevronLeft, Store, Ruler, Shield, CloudUpload, CloudOff, AlertTriangle, CheckCircle2, Clock } from 'lucide-react-native';
+import { getShopSetting, setShopSetting, getOutboxCounts } from '@/lib/database';
 import { useApp } from '@/context/AppContext';
 import { BusyButton } from '@/components/BusyButton';
 
@@ -26,6 +26,7 @@ export default function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [outbox, setOutbox] = useState<{ pending: number; synced: number; failed: number } | null>(null);
 
   const load = useCallback(async () => {
     const [name, phone, u, limit] = await Promise.all([
@@ -43,6 +44,25 @@ export default function SettingsScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!isOwner) return;
+    let mounted = true;
+    const refresh = async () => {
+      try {
+        const counts = await getOutboxCounts();
+        if (mounted) setOutbox(counts);
+      } catch {
+        if (mounted) setOutbox(null);
+      }
+    };
+    refresh();
+    const interval = setInterval(refresh, 5000);
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+    };
+  }, [isOwner]);
 
   const handleSave = async () => {
     setError(null);
@@ -153,6 +173,47 @@ export default function SettingsScreen() {
           </View>
         ) : null}
 
+        {isOwner && outbox ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <CloudUpload size={16} color="#2563EB" strokeWidth={2} />
+              <Text style={styles.sectionTitle}>Sync status</Text>
+            </View>
+            <View style={styles.syncRow}>
+              <Clock size={14} color="#D97706" strokeWidth={2} />
+              <Text style={styles.syncText}>Waiting to upload: {outbox.pending}</Text>
+            </View>
+            <View style={styles.syncRow}>
+              <CheckCircle2 size={14} color="#059669" strokeWidth={2} />
+              <Text style={styles.syncText}>Uploaded: {outbox.synced}</Text>
+            </View>
+            <View style={styles.syncRow}>
+              {outbox.failed > 0 ? (
+                <AlertTriangle size={14} color="#DC2626" strokeWidth={2} />
+              ) : (
+                <CheckCircle2 size={14} color="#059669" strokeWidth={2} />
+              )}
+              <Text style={[styles.syncText, outbox.failed > 0 && styles.syncFailText]}>
+                Failed: {outbox.failed}
+                {outbox.failed > 0 ? ' — will retry automatically' : ''}
+              </Text>
+            </View>
+            <Text style={styles.hint}>
+              {outbox.pending > 0
+                ? 'Changes are saved on this device and will upload when the internet is available.'
+                : 'All changes are uploaded.'}
+            </Text>
+          </View>
+        ) : isOwner ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <CloudOff size={16} color="#94A3B8" strokeWidth={2} />
+              <Text style={styles.sectionTitle}>Sync status</Text>
+            </View>
+            <Text style={styles.hint}>Sync queue is not ready yet.</Text>
+          </View>
+        ) : null}
+
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
         {saved ? <Text style={styles.savedText}>Settings saved</Text> : null}
 
@@ -223,6 +284,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
   unitRow: { flexDirection: 'row', gap: 8 },
+  syncRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  syncText: {
+    fontSize: 13,
+    color: '#334155',
+    fontFamily: 'Inter-Medium',
+    flex: 1,
+  },
+  syncFailText: { color: '#DC2626', fontFamily: 'Inter-SemiBold' },
   unitBtn: {
     flex: 1,
     paddingVertical: 10,

@@ -15,7 +15,7 @@ import {
   verifyOwnerPin,
   verifyWorkerPin,
 } from '@/lib/crypto';
-import { listWorkers, listActiveWorkers } from '@/lib/database';
+import { listWorkers, listActiveWorkers, migrationError } from '@/lib/database';
 import {
   getActiveRegister,
   openRegister,
@@ -27,7 +27,8 @@ export type AppState =
   | 'loading'
   | 'onboarding'
   | 'locked'
-  | 'ready';
+  | 'ready'
+  | 'migration_error';
 
 export type UserRole = 'owner' | 'worker';
 
@@ -43,6 +44,7 @@ interface AppContextValue {
   activeRegister: RegisterSession | null;
   workers: Worker[];
   biometricsAvailable: boolean;
+  migrationError: string | null;
   loginWithPin: (pin: string) => Promise<boolean>;
   loginWithBiometrics: () => Promise<boolean>;
   completeOnboarding: () => Promise<void>;
@@ -77,14 +79,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const hasOwner = await isOwnerPinSet();
-      if (!hasOwner) {
-        setState('onboarding');
-      } else {
-        setState('locked');
+      try {
+        const hasOwner = await isOwnerPinSet();
+        if (!hasOwner) {
+          setState('onboarding');
+        } else {
+          setState('locked');
+        }
+        await refreshWorkers();
+        await refreshRegister();
+      } catch (e) {
+        // Migration failures land here with the error preserved for the
+        // startup screen; the version was not bumped so a retry is safe.
+        console.warn('Startup failed:', e);
+        setState('migration_error');
+        return;
       }
-      await refreshWorkers();
-      await refreshRegister();
 
       if (Platform.OS !== 'web') {
         try {
@@ -171,6 +181,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     activeRegister,
     workers,
     biometricsAvailable,
+    migrationError,
     loginWithPin,
     loginWithBiometrics,
     completeOnboarding,
