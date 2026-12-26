@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { LoadingScreen } from '@/screens/LoadingScreen';
+import { StartupErrorScreen } from '@/screens/StartupErrorScreen';
 import { OnboardingScreen } from '@/screens/OnboardingScreen';
 import { LockScreen } from '@/screens/LockScreen';
 
@@ -53,10 +54,16 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { state } = useApp();
+  const { state, migrationError, retryStartup } = useApp();
 
   if (state === 'loading') {
     return <LoadingScreen />;
+  }
+
+  if (state === 'migration_error') {
+    return (
+      <StartupErrorScreen message={migrationError} onRetry={retryStartup} />
+    );
   }
 
   if (state === 'onboarding') {

@@ -15,8 +15,10 @@ import {
   verifyOwnerPin,
   verifyWorkerPin,
 } from '@/lib/crypto';
-import { listWorkers, listActiveWorkers, migrationError } from '@/lib/database';
 import {
+  listWorkers,
+  listActiveWorkers,
+  resetDbForRetry,
   getActiveRegister,
   openRegister,
   closeRegister,
@@ -45,6 +47,7 @@ interface AppContextValue {
   workers: Worker[];
   biometricsAvailable: boolean;
   migrationError: string | null;
+  retryStartup: () => Promise<void>;
   loginWithPin: (pin: string) => Promise<boolean>;
   loginWithBiometrics: () => Promise<boolean>;
   completeOnboarding: () => Promise<void>;
@@ -66,6 +69,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [biometricsAvailable, setBiometricsAvailable] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
 
   const refreshWorkers = useCallback(async () => {
     const list = await listWorkers();
@@ -92,6 +96,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Migration failures land here with the error preserved for the
         // startup screen; the version was not bumped so a retry is safe.
         console.warn('Startup failed:', e);
+        setDbError(
+          e instanceof Error ? e.message : 'The database could not be opened.'
+        );
         setState('migration_error');
         return;
       }
@@ -175,13 +182,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setState('locked');
   }, []);
 
+  const retryStartup = useCallback(async () => {
+    resetDbForRetry();
+    setState('loading');
+    try {
+      const hasOwner = await isOwnerPinSet();
+      setState(hasOwner ? 'locked' : 'onboarding');
+      await refreshWorkers();
+      await refreshRegister();
+    } catch (e) {
+      console.warn('Startup retry failed:', e);
+      setDbError(
+        e instanceof Error ? e.message : 'The database could not be opened.'
+      );
+      setState('migration_error');
+    }
+  }, [refreshWorkers, refreshRegister]);
+
   const value: AppContextValue = {
     state,
     user,
     activeRegister,
     workers,
     biometricsAvailable,
-    migrationError,
+    migrationError: dbError,
+    retryStartup,
     loginWithPin,
     loginWithBiometrics,
     completeOnboarding,

@@ -21,6 +21,12 @@ export function getDb(): Promise<SQLite.SQLiteDatabase> {
   return dbPromise;
 }
 
+// Lets the startup error screen retry: drops the failed open so the next
+// getDb() call re-runs the migrations against the unchanged data.
+export function resetDbForRetry(): void {
+  dbPromise = null;
+}
+
 async function openAndMigrate(): Promise<SQLite.SQLiteDatabase> {
   const database = await SQLite.openDatabaseAsync('thaan_store.db');
   await database.execAsync(PRAGMA);
