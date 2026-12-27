@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronLeft, Receipt, Clock, Ban } from 'lucide-react-native';
 import {
@@ -73,7 +74,7 @@ export default function WorkerHistoryScreen() {
           <View style={{ width: 40 }} />
         </View>
         <View style={styles.centerWrap}>
-          <Ban size={36} color="#DC2626" strokeWidth={1.5} />
+          <Ban size={36} color={theme.loss} strokeWidth={1.5} />
           <Text style={styles.emptyTitle}>Owner only</Text>
           <Text style={styles.emptyText}>
             Worker history can only be viewed by the shop owner.
@@ -118,17 +119,17 @@ export default function WorkerHistoryScreen() {
         ListHeaderComponent={
           <View style={styles.summaryCard}>
             <View style={styles.summaryRow}>
-              <Clock size={16} color="#2563EB" strokeWidth={2} />
+              <Clock size={16} color={theme.accent} strokeWidth={2} />
               <Text style={styles.summaryLabel}>Sessions worked</Text>
               <Text style={styles.summaryValue}>{sessions.length}</Text>
             </View>
             <View style={styles.summaryRow}>
-              <Receipt size={16} color="#059669" strokeWidth={2} />
+              <Receipt size={16} color={theme.profit} strokeWidth={2} />
               <Text style={styles.summaryLabel}>Sales made</Text>
               <Text style={styles.summaryValue}>{sales.length}</Text>
             </View>
             <View style={styles.summaryRow}>
-              <Receipt size={16} color="#D97706" strokeWidth={2} />
+              <Receipt size={16} color={theme.warning} strokeWidth={2} />
               <Text style={styles.summaryLabel}>Sales value</Text>
               <Text style={styles.summaryValue}>{formatPKR(totalSales)}</Text>
             </View>
@@ -164,7 +165,7 @@ export default function WorkerHistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -237,7 +238,7 @@ const styles = StyleSheet.create({
   saleTotal: {
     fontSize: 15,
     fontFamily: 'Inter-Bold',
-    color: '#059669',
+    color: theme.profit,
   },
   saleDate: {
     fontSize: 12,

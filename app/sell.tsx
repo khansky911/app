@@ -645,7 +645,7 @@ function PriceHint({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   flex: { flex: 1 },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { color: '#64748B', fontFamily: 'Inter-Regular' },
@@ -823,7 +823,7 @@ const styles = StyleSheet.create({
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',

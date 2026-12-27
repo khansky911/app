@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { ShieldCheck, UserPlus, Check } from 'lucide-react-native';
 import { PinPad } from '@/components/PinPad';
 import { useApp } from '@/context/AppContext';
@@ -89,7 +90,7 @@ export function OnboardingScreen() {
         <ScrollView contentContainerStyle={styles.scroll}>
           <View style={styles.header}>
             <View style={styles.iconWrap}>
-              <Check size={36} color="#059669" strokeWidth={2.5} />
+              <Check size={36} color={theme.profit} strokeWidth={2.5} />
             </View>
             <Text style={styles.appName}>All Set</Text>
             <Text style={styles.tagline}>
@@ -118,7 +119,7 @@ export function OnboardingScreen() {
           >
             <View style={styles.header}>
               <View style={styles.iconWrap}>
-                <UserPlus size={36} color="#2563EB" strokeWidth={2} />
+                <UserPlus size={36} color={theme.accent} strokeWidth={2} />
               </View>
               <Text style={styles.appName}>Add First Worker</Text>
               <Text style={styles.tagline}>
@@ -183,7 +184,7 @@ export function OnboardingScreen() {
         >
           <View style={styles.header}>
             <View style={styles.iconWrap}>
-              <ShieldCheck size={36} color="#2563EB" strokeWidth={2} />
+              <ShieldCheck size={36} color={theme.accent} strokeWidth={2} />
             </View>
             <Text style={styles.appName}>Thaan Store</Text>
             <Text style={styles.tagline}>
@@ -214,7 +215,7 @@ export function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: theme.bg },
   flex: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 40, paddingHorizontal: 24 },
   header: { alignItems: 'center', marginBottom: 20 },
@@ -222,7 +223,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -249,7 +250,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   pinErrorText: {
-    color: '#DC2626',
+    color: theme.loss,
     fontSize: 14,
     fontFamily: 'Inter-Medium',
     textAlign: 'center',
@@ -273,7 +274,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-SemiBold',
   },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -289,12 +290,12 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   errorText: {
-    color: '#DC2626',
+    color: theme.loss,
     fontSize: 14,
     fontFamily: 'Inter-Medium',
   },
   btn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     paddingVertical: 16,
     borderRadius: 14,
     alignItems: 'center',

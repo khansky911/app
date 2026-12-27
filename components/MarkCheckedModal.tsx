@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',

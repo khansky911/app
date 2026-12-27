@@ -459,7 +459,7 @@ function SummaryCard({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   scroll: { padding: 20, paddingBottom: 40 },
   header: {
     flexDirection: 'row',

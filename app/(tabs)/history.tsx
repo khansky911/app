@@ -9,6 +9,7 @@ import {
   SectionList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   History as HistoryIcon,
@@ -121,7 +122,7 @@ export default function HistoryScreen() {
           style={[styles.tabBtn, tab === 'sales' && styles.tabBtnActive]}
           onPress={() => setTab('sales')}
         >
-          <Receipt size={16} color={tab === 'sales' ? '#2563EB' : '#94A3B8'} strokeWidth={2} />
+          <Receipt size={16} color={tab === 'sales' ? theme.accent : '#94A3B8'} strokeWidth={2} />
           <Text
             style={[
               styles.tabBtnText,
@@ -135,7 +136,7 @@ export default function HistoryScreen() {
           style={[styles.tabBtn, tab === 'register' && styles.tabBtnActive]}
           onPress={() => setTab('register')}
         >
-          <Store size={16} color={tab === 'register' ? '#2563EB' : '#94A3B8'} strokeWidth={2} />
+          <Store size={16} color={tab === 'register' ? theme.accent : '#94A3B8'} strokeWidth={2} />
           <Text
             style={[
               styles.tabBtnText,
@@ -200,7 +201,7 @@ export default function HistoryScreen() {
                       <Text
                         style={[
                           styles.summaryValue,
-                          { color: totalProfit >= 0 ? '#059669' : totalProfit === 0 ? '#64748B' : '#DC2626' },
+                          { color: totalProfit >= 0 ? theme.profit : totalProfit === 0 ? '#64748B' : theme.loss },
                         ]}
                         numberOfLines={1}
                         adjustsFontSizeToFit
@@ -249,7 +250,7 @@ export default function HistoryScreen() {
               >
                 <View style={styles.saleCardLeft}>
                   <View style={styles.saleIcon}>
-                    <Ruler size={16} color="#2563EB" strokeWidth={2} />
+                    <Ruler size={16} color={theme.accent} strokeWidth={2} />
                   </View>
                   <View style={styles.saleInfo}>
                     <Text style={styles.saleCloth} numberOfLines={2}>
@@ -401,7 +402,7 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
   title: {
     fontSize: 26,
@@ -435,7 +436,7 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     fontFamily: 'Inter-SemiBold',
   },
-  tabBtnTextActive: { color: '#2563EB' },
+  tabBtnTextActive: { color: theme.accent },
   list: { paddingHorizontal: 20, paddingBottom: 40 },
   summaryBar: {
     flexDirection: 'row',
@@ -497,7 +498,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -511,7 +512,7 @@ const styles = StyleSheet.create({
   },
   saleReceipt: {
     fontSize: 11,
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-Medium',
     marginTop: 1,
   },
@@ -544,7 +545,7 @@ const styles = StyleSheet.create({
   lossBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Bold',
   },
   belowFloorBadge: {
@@ -563,7 +564,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#DC2626',
+    backgroundColor: theme.loss,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -583,7 +584,7 @@ const styles = StyleSheet.create({
   checkedBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-Bold',
   },
   saleTotal: {
@@ -664,7 +665,7 @@ const styles = StyleSheet.create({
   regBadgeOpen: { backgroundColor: '#D1FAE5' },
   regBadgeClosed: { backgroundColor: '#F1F5F9' },
   regBadgeText: { fontSize: 11, fontWeight: '700', fontFamily: 'Inter-Bold' },
-  regBadgeTextOpen: { color: '#059669' },
+  regBadgeTextOpen: { color: theme.profit },
   regBadgeTextClosed: { color: '#64748B' },
   regTimes: { flexDirection: 'row', gap: 8 },
   regTimeItem: { flex: 1 },

@@ -9,6 +9,7 @@ import {
   Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Plus, Ruler, ChevronRight, PackageOpen, Search, Archive, ArchiveRestore } from 'lucide-react-native';
 import { listActiveThaans, listArchivedThaans, listSalesForThaan, restoreThaan } from '@/lib/database';
@@ -70,7 +71,7 @@ export default function ThaansScreen() {
             style={styles.scanBtn}
             onPress={() => router.push('/(tabs)/scan')}
           >
-            <Search size={18} color="#2563EB" strokeWidth={2} />
+            <Search size={18} color={theme.accent} strokeWidth={2} />
             <Text style={styles.scanBtnText}>Scan</Text>
           </Pressable>
           <Pressable
@@ -134,7 +135,7 @@ export default function ThaansScreen() {
           >
             <View style={styles.cardLeft}>
               <View style={styles.cardIcon}>
-                <Ruler size={18} color="#2563EB" strokeWidth={2} />
+                <Ruler size={18} color={theme.accent} strokeWidth={2} />
               </View>
               <View style={styles.cardInfo}>
                 <Text style={styles.cardTitle} numberOfLines={1}>
@@ -164,7 +165,7 @@ export default function ThaansScreen() {
                 }}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <ArchiveRestore size={16} color="#059669" strokeWidth={2} />
+                <ArchiveRestore size={16} color={theme.profit} strokeWidth={2} />
                 <Text style={styles.restoreBtnText}>Restore</Text>
               </TouchableOpacity>
             ) : (
@@ -201,7 +202,7 @@ export default function ThaansScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -229,12 +230,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: 20,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
   },
   scanBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-SemiBold',
   },
   list: { paddingHorizontal: 20, paddingBottom: 40 },
@@ -277,7 +278,7 @@ const styles = StyleSheet.create({
   restoreBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-SemiBold',
   },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -288,7 +289,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 20,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
   },
   addBtnText: {
     fontSize: 13,
@@ -340,7 +341,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -372,7 +373,7 @@ const styles = StyleSheet.create({
   overBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Bold',
   },
   cardRight: { alignItems: 'flex-end', gap: 2, flexShrink: 0, marginLeft: 8 },

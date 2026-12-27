@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react';
+import { theme } from '@/lib/theme';
 import {
   View,
   Text,
@@ -44,7 +45,7 @@ export function FieldRow({ label, value, hint }: FieldRowProps) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
   },
   sectionTitle: {
     fontSize: 13,

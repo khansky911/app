@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { Lock, Fingerprint } from 'lucide-react-native';
 import { PinPad } from '@/components/PinPad';
 import { useApp } from '@/context/AppContext';
@@ -44,7 +45,7 @@ export function LockScreen() {
         >
           <View style={styles.header}>
             <View style={styles.iconWrap}>
-              <Lock size={34} color="#2563EB" strokeWidth={2} />
+              <Lock size={34} color={theme.accent} strokeWidth={2} />
             </View>
             <Text style={styles.appName}>Thaan Store</Text>
             <Text style={styles.tagline}>Enter your PIN to open the shop</Text>
@@ -63,7 +64,7 @@ export function LockScreen() {
               style={styles.bioBtn}
               onPress={handleBiometrics}
             >
-              <Fingerprint size={22} color="#2563EB" strokeWidth={2} />
+              <Fingerprint size={22} color={theme.accent} strokeWidth={2} />
               <Text style={styles.bioText}>Use Fingerprint / Face</Text>
             </TouchableOpacity>
           ) : null}
@@ -74,7 +75,7 @@ export function LockScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: theme.bg },
   flex: { flex: 1 },
   scroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 40 },
   header: { alignItems: 'center', marginBottom: 20, paddingHorizontal: 24 },
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -111,7 +112,7 @@ const styles = StyleSheet.create({
   bioText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-SemiBold',
   },
 });

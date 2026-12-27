@@ -438,7 +438,7 @@ export default function ExpensesScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -608,7 +608,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#0F172A',
     fontFamily: 'Inter-Regular',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
   },
   sheetActions: { flexDirection: 'row', gap: 12, marginTop: 20 },
   cancelBtn: {

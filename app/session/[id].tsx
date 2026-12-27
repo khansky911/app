@@ -8,6 +8,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import {
   ArrowLeft,
@@ -171,7 +172,7 @@ export default function SessionDetailScreen() {
       >
         <View style={styles.sessionCard}>
           <View style={styles.sessionHeader}>
-            <Calendar size={18} color="#2563EB" strokeWidth={2} />
+            <Calendar size={18} color={theme.accent} strokeWidth={2} />
             <Text style={styles.sessionDate}>
               {formatDate(session.openedAt)}
             </Text>
@@ -221,19 +222,19 @@ export default function SessionDetailScreen() {
 
         <View style={styles.statsGrid}>
           <StatCard
-            icon={<DollarSign size={18} color="#2563EB" strokeWidth={2} />}
+            icon={<DollarSign size={18} color={theme.accent} strokeWidth={2} />}
             label="Total Sales"
             value={formatPKR(totalSales)}
-            tint="#DBEAFE"
+            tint={theme.soft}
           />
           <StatCard
-            icon={<Receipt size={18} color="#059669" strokeWidth={2} />}
+            icon={<Receipt size={18} color={theme.profit} strokeWidth={2} />}
             label="Sales Count"
             value={String(sales.length)}
             tint="#D1FAE5"
           />
           <StatCard
-            icon={<Ruler size={18} color="#D97706" strokeWidth={2} />}
+            icon={<Ruler size={18} color={theme.warning} strokeWidth={2} />}
             label="Meters Sold"
             value={formatMeters(totalMeters)}
             tint="#FEF3C7"
@@ -266,7 +267,7 @@ export default function SessionDetailScreen() {
           )}
           {profitVisible && oversoldCount > 0 ? (
             <StatCard
-              icon={<AlertTriangle size={18} color="#DC2626" strokeWidth={2} />}
+              icon={<AlertTriangle size={18} color={theme.loss} strokeWidth={2} />}
               label="Oversold"
               value={String(oversoldCount)}
               tint="#FEE2E2"
@@ -458,7 +459,7 @@ function StatCard({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { color: '#64748B', fontFamily: 'Inter-Regular' },
   header: {
@@ -519,7 +520,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: 'Inter-Bold',
   },
-  badgeTextOpen: { color: '#059669' },
+  badgeTextOpen: { color: theme.profit },
   badgeTextClosed: { color: '#64748B' },
   sessionTimes: { flexDirection: 'row', gap: 8 },
   sessionTimeItem: { flex: 1 },
@@ -661,7 +662,7 @@ const styles = StyleSheet.create({
   },
   saleReceipt: {
     fontSize: 11,
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-Medium',
     marginTop: 1,
   },
@@ -694,7 +695,7 @@ const styles = StyleSheet.create({
   lossBadgeText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Bold',
   },
   belowFloorBadge: {
@@ -713,7 +714,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#DC2626',
+    backgroundColor: theme.loss,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 8,

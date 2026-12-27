@@ -592,13 +592,13 @@ export default function CustomersScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   summaryWrap: {
     flexDirection: 'row',
     gap: 10,
     paddingHorizontal: 20,
     paddingTop: 14,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
   },
   summaryCard: {
     flex: 1,
@@ -826,7 +826,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#0F172A',
     fontFamily: 'Inter-Regular',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
   },
   sheetActions: { flexDirection: 'row', gap: 12, marginTop: 20 },
   cancelBtn: {

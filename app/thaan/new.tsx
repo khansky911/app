@@ -10,6 +10,7 @@ import {
   TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useRouter } from 'expo-router';
 import { X, Ruler, DollarSign, Tag, Check } from 'lucide-react-native';
 import { insertThaan } from '@/lib/database';
@@ -126,14 +127,14 @@ export default function AddThaanScreen() {
     {
       key: 'clothType',
       label: 'Cloth Type',
-      icon: <Tag size={18} color="#2563EB" strokeWidth={2} />,
+      icon: <Tag size={18} color={theme.accent} strokeWidth={2} />,
       keyboardType: 'default',
       placeholder: 'e.g. Cotton, Latha, Wash-n-Wear',
     },
     {
       key: 'totalMeters',
       label: 'Total Meters',
-      icon: <Ruler size={18} color="#D97706" strokeWidth={2} />,
+      icon: <Ruler size={18} color={theme.warning} strokeWidth={2} />,
       keyboardType: 'decimal-pad',
       suffix: 'm',
       placeholder: 'e.g. 30',
@@ -149,7 +150,7 @@ export default function AddThaanScreen() {
     {
       key: 'floorPrice',
       label: 'Floor Price (minimum)',
-      icon: <DollarSign size={18} color="#DC2626" strokeWidth={2} />,
+      icon: <DollarSign size={18} color={theme.loss} strokeWidth={2} />,
       keyboardType: 'numeric',
       suffix: 'Rs/m',
       placeholder: 'defaults to cost',
@@ -157,7 +158,7 @@ export default function AddThaanScreen() {
     {
       key: 'maxPrice',
       label: 'Listed Price',
-      icon: <DollarSign size={18} color="#059669" strokeWidth={2} />,
+      icon: <DollarSign size={18} color={theme.profit} strokeWidth={2} />,
       keyboardType: 'numeric',
       suffix: 'Rs/m',
       placeholder: 'selling ceiling',
@@ -258,7 +259,7 @@ export default function AddThaanScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   flex: { flex: 1 },
   header: {
     flexDirection: 'row',
@@ -304,7 +305,7 @@ const styles = StyleSheet.create({
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -329,7 +330,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   errorText: {
-    color: '#DC2626',
+    color: theme.loss,
     fontSize: 14,
     fontFamily: 'Inter-Medium',
   },
@@ -364,7 +365,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     paddingVertical: 16,
     borderRadius: 14,
   },

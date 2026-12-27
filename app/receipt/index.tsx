@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
@@ -325,7 +326,7 @@ export default function ReceiptScreen() {
         {/* Owner view toggle (only shown if owner info is visible) */}
         {ownerInfoVisible ? (
           <View style={styles.ownerViewBanner}>
-            <ShieldCheck size={16} color="#2563EB" strokeWidth={2} />
+            <ShieldCheck size={16} color={theme.accent} strokeWidth={2} />
             <Text style={styles.ownerViewText}>Owner view unlocked</Text>
           </View>
         ) : null}
@@ -335,13 +336,13 @@ export default function ReceiptScreen() {
           <BigButton
             icon={<Share2 size={28} color="#FFFFFF" strokeWidth={2} />}
             label="Send to Customer"
-            bgColor="#2563EB"
+            bgColor={theme.primary}
             onPress={handleShareCustomer}
           />
           <BigButton
             icon={<MessageCircle size={28} color="#FFFFFF" strokeWidth={2} />}
             label="WhatsApp Receipt"
-            bgColor="#059669"
+            bgColor={theme.profit}
             onPress={handleWhatsApp}
           />
           <BigButton
@@ -357,16 +358,16 @@ export default function ReceiptScreen() {
             onPress={handleShareOwner}
           />
           <BigButton
-            icon={<Plus size={28} color="#2563EB" strokeWidth={2} />}
+            icon={<Plus size={28} color={theme.accent} strokeWidth={2} />}
             label="New Sale"
-            bgColor="#DBEAFE"
+            bgColor={theme.soft}
             onPress={handleNewSale}
-            textColor="#2563EB"
+            textColor={theme.accent}
           />
           <BigButton
             icon={<CheckCircle size={28} color="#FFFFFF" strokeWidth={2} />}
             label="Done"
-            bgColor="#059669"
+            bgColor={theme.profit}
             onPress={handleDone}
           />
         </View>
@@ -434,7 +435,7 @@ function ReceiptRow({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { color: '#64748B', fontFamily: 'Inter-Regular' },
   header: {
@@ -469,7 +470,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#059669',
+    backgroundColor: theme.profit,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
@@ -505,7 +506,7 @@ const styles = StyleSheet.create({
   ownerViewText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-SemiBold',
   },
   actionGrid: { gap: 14 },
@@ -569,7 +570,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     flex: 1,
   },
-  receiptRowWarn: { color: '#DC2626' },
+  receiptRowWarn: { color: theme.loss },
   totalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -610,7 +611,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#DC2626',
+    backgroundColor: theme.loss,
     borderRadius: 10,
     paddingVertical: 10,
     marginBottom: 12,
@@ -638,7 +639,7 @@ const styles = StyleSheet.create({
   balanceDueLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Bold',
   },
   ownerCopyBanner: {

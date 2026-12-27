@@ -7,6 +7,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useRouter } from 'expo-router';
 import {
   CameraView,
@@ -321,7 +322,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   permissionBtn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     paddingHorizontal: 28,
     paddingVertical: 14,
     borderRadius: 14,

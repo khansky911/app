@@ -13,6 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useFocusEffect, useRouter } from 'expo-router';
 import {
   Users,
@@ -217,7 +218,7 @@ export default function WorkersScreen() {
               activeOpacity={0.7}
             >
               <View style={styles.cardIcon}>
-                <Users size={18} color="#2563EB" strokeWidth={2} />
+                <Users size={18} color={theme.accent} strokeWidth={2} />
               </View>
               <View style={styles.cardText}>
                 <View style={styles.nameRow}>
@@ -240,7 +241,7 @@ export default function WorkersScreen() {
                 onPress={() => setRestoring(item)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <ArchiveRestore size={16} color="#059669" strokeWidth={2} />
+                <ArchiveRestore size={16} color={theme.profit} strokeWidth={2} />
               </TouchableOpacity>
             ) : item.isActive ? (
               <View style={styles.cardActions}>
@@ -249,14 +250,14 @@ export default function WorkersScreen() {
                   onPress={() => openSetPin(item)}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
                 >
-                  <KeyRound size={18} color="#2563EB" strokeWidth={2} />
+                  <KeyRound size={18} color={theme.accent} strokeWidth={2} />
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setDeactivating(item)}
                   style={styles.deactivateBtn}
                   hitSlop={{ top: 8, bottom: 8, right: 8, left: 4 }}
                 >
-                  <UserX size={18} color="#DC2626" strokeWidth={2} />
+                  <UserX size={18} color={theme.loss} strokeWidth={2} />
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -447,7 +448,7 @@ export default function WorkersScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -475,7 +476,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
   },
   addBtnText: {
     fontSize: 14,
@@ -568,7 +569,7 @@ const styles = StyleSheet.create({
   cardText: { flex: 1, minWidth: 0 },
   cardHistoryHint: {
     fontSize: 11,
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-Medium',
     marginTop: 4,
   },
@@ -576,7 +577,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -601,7 +602,7 @@ const styles = StyleSheet.create({
   },
   cardPin: {
     fontSize: 12,
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-SemiBold',
     marginTop: 2,
   },
@@ -628,7 +629,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -643,7 +644,7 @@ const styles = StyleSheet.create({
   pinForName: {
     fontSize: 15,
     fontFamily: 'Inter-SemiBold',
-    color: '#2563EB',
+    color: theme.accent,
     marginBottom: 8,
   },
   currentPinRow: {
@@ -723,7 +724,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-SemiBold',
   },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -740,7 +741,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   errorText: {
-    color: '#DC2626',
+    color: theme.loss,
     fontSize: 14,
     fontFamily: 'Inter-Medium',
   },
@@ -765,7 +766,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     paddingVertical: 16,
     borderRadius: 14,
   },

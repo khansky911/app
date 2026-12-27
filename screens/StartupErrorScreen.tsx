@@ -2,6 +2,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AlertTriangle, RefreshCw } from 'lucide-react-native';
 import { BusyButton } from '@/components/BusyButton';
+import { theme } from '@/lib/theme';
 
 interface Props {
   message: string | null;
@@ -13,7 +14,7 @@ export function StartupErrorScreen({ message, onRetry }: Props) {
     <SafeAreaView style={styles.container}>
       <View style={styles.inner}>
         <View style={styles.iconWrap}>
-          <AlertTriangle size={36} color="#DC2626" />
+          <AlertTriangle size={36} color={theme.loss} />
         </View>
         <Text style={styles.title}>The app could not finish starting up</Text>
         <Text style={styles.body}>
@@ -37,7 +38,7 @@ export function StartupErrorScreen({ message, onRetry }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  container: { flex: 1, backgroundColor: theme.bg },
   inner: {
     flex: 1,
     alignItems: 'center',
@@ -79,7 +80,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Regular',
   },
   retryButton: {
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     borderRadius: 10,
     paddingVertical: 14,
     alignSelf: 'stretch',

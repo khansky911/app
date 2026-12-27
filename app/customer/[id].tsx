@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowDownLeft,
@@ -157,9 +158,9 @@ export default function CustomerDetailScreen() {
               ]}
             >
               {item.kind === 'payment' ? (
-                <ArrowDownLeft size={16} color="#059669" strokeWidth={2} />
+                <ArrowDownLeft size={16} color={theme.profit} strokeWidth={2} />
               ) : (
-                <ArrowUpRight size={16} color="#DC2626" strokeWidth={2} />
+                <ArrowUpRight size={16} color={theme.loss} strokeWidth={2} />
               )}
             </View>
             <View style={styles.entryInfo}>
@@ -192,7 +193,7 @@ export default function CustomerDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -236,8 +237,8 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Bold',
     marginTop: 6,
   },
-  balanceDue: { color: '#DC2626' },
-  balanceClear: { color: '#059669' },
+  balanceDue: { color: theme.loss },
+  balanceClear: { color: theme.profit },
   limitText: {
     fontSize: 13,
     color: '#64748B',
@@ -245,7 +246,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   limitOver: {
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-SemiBold',
   },
   phoneRow: {
@@ -301,8 +302,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter-SemiBold',
   },
-  amountIn: { color: '#059669' },
-  amountOut: { color: '#DC2626' },
+  amountIn: { color: theme.profit },
+  amountOut: { color: theme.loss },
   centerWrap: {
     flex: 1,
     alignItems: 'center',

@@ -8,6 +8,7 @@ import {
   TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Store, Ruler, Shield, CloudUpload, CloudOff, AlertTriangle, CheckCircle2, Clock, Users, RotateCcw } from 'lucide-react-native';
 import { getShopSetting, setShopSetting, getOutboxCounts, listDeletedCustomers, restoreCustomer } from '@/lib/database';
@@ -137,7 +138,7 @@ export default function SettingsScreen() {
         {isOwner ? (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Store size={16} color="#2563EB" strokeWidth={2} />
+              <Store size={16} color={theme.accent} strokeWidth={2} />
               <Text style={styles.sectionTitle}>Shop branding</Text>
             </View>
             <Text style={styles.label}>Shop name</Text>
@@ -162,7 +163,7 @@ export default function SettingsScreen() {
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Ruler size={16} color="#2563EB" strokeWidth={2} />
+            <Ruler size={16} color={theme.accent} strokeWidth={2} />
             <Text style={styles.sectionTitle}>Selling unit</Text>
           </View>
           <View style={styles.unitRow}>
@@ -186,7 +187,7 @@ export default function SettingsScreen() {
         {isOwner ? (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Shield size={16} color="#2563EB" strokeWidth={2} />
+              <Shield size={16} color={theme.accent} strokeWidth={2} />
               <Text style={styles.sectionTitle}>Khata defaults</Text>
             </View>
             <Text style={styles.label}>Default credit limit (Rs)</Text>
@@ -204,7 +205,7 @@ export default function SettingsScreen() {
         {isOwner ? (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Users size={16} color="#2563EB" strokeWidth={2} />
+              <Users size={16} color={theme.accent} strokeWidth={2} />
               <Text style={styles.sectionTitle}>Deleted customers</Text>
             </View>
             {deletedCustomers.length === 0 ? (
@@ -224,7 +225,7 @@ export default function SettingsScreen() {
                     disabled={restoringId !== null}
                     activeOpacity={0.7}
                   >
-                    <RotateCcw size={14} color="#059669" strokeWidth={2} />
+                    <RotateCcw size={14} color={theme.profit} strokeWidth={2} />
                     <Text style={styles.restoreText}>
                       {restoringId === c.id ? '...' : 'Restore'}
                     </Text>
@@ -241,22 +242,22 @@ export default function SettingsScreen() {
         {isOwner && outbox ? (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <CloudUpload size={16} color="#2563EB" strokeWidth={2} />
+              <CloudUpload size={16} color={theme.accent} strokeWidth={2} />
               <Text style={styles.sectionTitle}>Sync status</Text>
             </View>
             <View style={styles.syncRow}>
-              <Clock size={14} color="#D97706" strokeWidth={2} />
+              <Clock size={14} color={theme.warning} strokeWidth={2} />
               <Text style={styles.syncText}>Waiting to upload: {outbox.pending}</Text>
             </View>
             <View style={styles.syncRow}>
-              <CheckCircle2 size={14} color="#059669" strokeWidth={2} />
+              <CheckCircle2 size={14} color={theme.profit} strokeWidth={2} />
               <Text style={styles.syncText}>Uploaded: {outbox.synced}</Text>
             </View>
             <View style={styles.syncRow}>
               {outbox.failed > 0 ? (
-                <AlertTriangle size={14} color="#DC2626" strokeWidth={2} />
+                <AlertTriangle size={14} color={theme.loss} strokeWidth={2} />
               ) : (
-                <CheckCircle2 size={14} color="#059669" strokeWidth={2} />
+                <CheckCircle2 size={14} color={theme.profit} strokeWidth={2} />
               )}
               <Text style={[styles.syncText, outbox.failed > 0 && styles.syncFailText]}>
                 Failed: {outbox.failed}
@@ -291,7 +292,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -346,7 +347,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#0F172A',
     fontFamily: 'Inter-Regular',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: theme.bg,
   },
   unitRow: { flexDirection: 'row', gap: 8 },
   syncRow: {
@@ -361,7 +362,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Medium',
     flex: 1,
   },
-  syncFailText: { color: '#DC2626', fontFamily: 'Inter-SemiBold' },
+  syncFailText: { color: theme.loss, fontFamily: 'Inter-SemiBold' },
   deletedRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -393,7 +394,7 @@ const styles = StyleSheet.create({
   },
   restoreText: {
     fontSize: 13,
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-SemiBold',
   },
   unitBtn: {
@@ -403,7 +404,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
   },
-  unitBtnActive: { backgroundColor: '#2563EB' },
+  unitBtnActive: { backgroundColor: theme.primary },
   unitBtnText: {
     fontSize: 14,
     fontFamily: 'Inter-SemiBold',
@@ -417,19 +418,19 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   errorText: {
-    color: '#DC2626',
+    color: theme.loss,
     fontSize: 13,
     fontFamily: 'Inter-SemiBold',
     marginBottom: 8,
   },
   savedText: {
-    color: '#059669',
+    color: theme.profit,
     fontSize: 13,
     fontFamily: 'Inter-SemiBold',
     marginBottom: 8,
   },
   saveBtn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     paddingVertical: 15,
     borderRadius: 12,
     alignItems: 'center',

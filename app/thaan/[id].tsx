@@ -11,6 +11,7 @@ import {
   Share as RNShare,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
@@ -178,7 +179,7 @@ export default function ThaanDetailScreen() {
           {thaan.archived ? (
             <Archive size={20} color="#94A3B8" strokeWidth={2} />
           ) : (
-            <Archive size={20} color="#DC2626" strokeWidth={2} />
+            <Archive size={20} color={theme.loss} strokeWidth={2} />
           )}
         </TouchableOpacity>
       </View>
@@ -208,7 +209,7 @@ export default function ThaanDetailScreen() {
             onPress={handleShareQR}
             activeOpacity={0.7}
           >
-            <Share2 size={16} color="#2563EB" strokeWidth={2} />
+            <Share2 size={16} color={theme.accent} strokeWidth={2} />
             <Text style={styles.shareBtnText}>Share QR Image</Text>
           </TouchableOpacity>
         </View>
@@ -216,12 +217,12 @@ export default function ThaanDetailScreen() {
         <Text style={styles.sectionTitle}>Details</Text>
         <View style={styles.detailsCard}>
           <DetailItem
-            icon={<Tag size={16} color="#2563EB" strokeWidth={2} />}
+            icon={<Tag size={16} color={theme.accent} strokeWidth={2} />}
             label="Cloth Type"
             value={thaan.clothType}
           />
           <DetailItem
-            icon={<Ruler size={16} color="#D97706" strokeWidth={2} />}
+            icon={<Ruler size={16} color={theme.warning} strokeWidth={2} />}
             label="Total Meters"
             value={formatMeters(thaan.totalMeters)}
           />
@@ -233,12 +234,12 @@ export default function ThaanDetailScreen() {
             />
           ) : null}
           <DetailItem
-            icon={<TrendingDown size={16} color="#DC2626" strokeWidth={2} />}
+            icon={<TrendingDown size={16} color={theme.loss} strokeWidth={2} />}
             label="Floor Price"
             value={`${formatPKR(thaan.floorPrice)} / m`}
           />
           <DetailItem
-            icon={<TrendingUp size={16} color="#059669" strokeWidth={2} />}
+            icon={<TrendingUp size={16} color={theme.profit} strokeWidth={2} />}
             label="Listed Price"
             value={`${formatPKR(thaan.maxPrice)} / m`}
             last
@@ -250,21 +251,21 @@ export default function ThaanDetailScreen() {
           <StockCard
             label="Sold"
             value={formatMeters(soldMeters)}
-            color="#D97706"
+            color={theme.warning}
             tint="#FEF3C7"
           />
           <StockCard
             label="Remaining"
             value={formatMeters(remaining)}
-            color={overSold ? '#DC2626' : '#059669'}
+            color={overSold ? theme.loss : theme.profit}
             tint={overSold ? '#FEE2E2' : '#D1FAE5'}
             warning={overSold ? 'Over-sold!' : undefined}
           />
           <StockCard
             label="Sales Value"
             value={formatPKR(totalSalesValue)}
-            color="#2563EB"
-            tint="#DBEAFE"
+            color={theme.accent}
+            tint={theme.soft}
           />
         </View>
 
@@ -274,7 +275,7 @@ export default function ThaanDetailScreen() {
             onPress={() => setShowAdjust(true)}
             activeOpacity={0.7}
           >
-            <SlidersHorizontal size={16} color="#2563EB" strokeWidth={2} />
+            <SlidersHorizontal size={16} color={theme.accent} strokeWidth={2} />
             <Text style={styles.adjustBtnText}>Adjust stock</Text>
           </TouchableOpacity>
         ) : null}
@@ -458,7 +459,7 @@ function StockCard({
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F8FAFC' },
+  safe: { flex: 1, backgroundColor: theme.bg },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { color: '#64748B', fontFamily: 'Inter-Regular' },
   header: {
@@ -535,12 +536,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
   },
   shareBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-SemiBold',
   },
   sectionTitle: {
@@ -622,7 +623,7 @@ const styles = StyleSheet.create({
   warningText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Bold',
   },
   salesHeaderRow: {
@@ -634,9 +635,9 @@ const styles = StyleSheet.create({
   salesCount: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-Bold',
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
@@ -681,7 +682,7 @@ const styles = StyleSheet.create({
   saleTotal: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-Bold',
   },
   saleDate: {
@@ -718,7 +719,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#059669',
+    backgroundColor: theme.profit,
     paddingVertical: 16,
     borderRadius: 14,
   },
@@ -735,13 +736,13 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 12,
     borderRadius: 14,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     marginBottom: 22,
   },
   adjustBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#2563EB',
+    color: theme.accent,
     fontFamily: 'Inter-SemiBold',
   },
   adjustList: {
@@ -760,13 +761,13 @@ const styles = StyleSheet.create({
   adjustPositive: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-Bold',
   },
   adjustNegative: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Bold',
   },
   adjustReason: {
@@ -776,7 +777,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   oversoldPill: {
-    backgroundColor: '#DC2626',
+    backgroundColor: theme.loss,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
