@@ -129,6 +129,19 @@ export default function SellScreen() {
      paymentType === 'credit' ||
      (paymentType === 'partial' && !paidInvalid && !paidIncomplete));
 
+  // Tells the worker exactly why Complete Sale is not clickable yet.
+  const sellBlocker = registerClosed
+    ? 'Open the register first'
+    : enteredNum <= 0
+      ? `Enter ${unit === 'gaz' ? 'gaz' : 'meters'} to sell`
+      : priceNum <= 0
+        ? 'Enter a price per meter'
+        : paidInvalid
+          ? 'Amount paid must be more than 0 and not over the total'
+          : paidIncomplete
+            ? 'Enter the amount being paid now'
+            : null;
+
   const recordFieldY = (key: string) => (e: { nativeEvent: { layout: { y: number } } }) => {
     fieldYs.current[key] = e.nativeEvent.layout.y;
   };
@@ -529,6 +542,9 @@ export default function SellScreen() {
         </ScrollView>
 
         <View style={styles.bottomBar}>
+          {!canSell && !belowFloor && sellBlocker ? (
+            <Text style={styles.sellBlockerText}>{sellBlocker}</Text>
+          ) : null}
           <TouchableOpacity
             style={[styles.sellBtn, !canSell && !belowFloor && styles.sellBtnDisabled]}
             onPress={handleSell}
@@ -902,7 +918,14 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: '#E8DED6',
+  },
+  sellBlockerText: {
+    fontSize: 13,
+    color: '#B45309',
+    fontFamily: 'Inter-SemiBold',
+    textAlign: 'center',
+    marginBottom: 8,
   },
   sellBtn: {
     flexDirection: 'row',

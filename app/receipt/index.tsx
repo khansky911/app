@@ -24,7 +24,7 @@ import {
   Printer,
   ChevronLeft,
 } from 'lucide-react-native';
-import { getThaan, getSale, getCustomer, getShopSetting } from '@/lib/database';
+import { getThaan, getSale, getCustomer, getShopSetting, listLedgerForCustomer } from '@/lib/database';
 import { formatPKR, formatMeters, formatDateTime } from '@/lib/format';
 import { computeProfit, profitLabel } from '@/lib/calc';
 import { buildReceiptText, buildWhatsAppUrl, formatLength } from '@/lib/receipt';
@@ -43,6 +43,8 @@ export default function ReceiptScreen() {
   const [sale, setSale] = useState<Sale | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [shopName, setShopName] = useState<string | null>(null);
+  const [shopPhone, setShopPhone] = useState<string | null>(null);
+  const [customerBalanceAtSale, setCustomerBalanceAtSale] = useState<number | null>(null);
   const [showOwnerPin, setShowOwnerPin] = useState(false);
   const [showOwnerView, setShowOwnerView] = useState(false);
 
@@ -54,14 +56,33 @@ export default function ReceiptScreen() {
     const s = await getSale(saleId);
     if (!s) return;
     setSale(s);
-    const [t, c, name] = await Promise.all([
+    const [t, c, name, phone] = await Promise.all([
       getThaan(s.thaanId),
       s.customerId ? getCustomer(s.customerId) : Promise.resolve(null),
       getShopSetting('shop_name'),
+      getShopSetting('shop_phone'),
     ]);
     setThaan(t);
     setCustomer(c);
     setShopName(name);
+    setShopPhone(phone);
+    if (c) {
+      try {
+        const ledger = await listLedgerForCustomer(c.id);
+        // Balance as at this sale: sum everything up to and including it.
+        const atOrBefore = ledger.filter((l) => l.createdAt <= s.soldAt + 1);
+        const bal = atOrBefore.reduce(
+          (acc, l) =>
+            acc + (l.kind === 'payment' ? -l.amount : l.amount),
+          0
+        );
+        setCustomerBalanceAtSale(bal);
+      } catch {
+        setCustomerBalanceAtSale(null);
+      }
+    } else {
+      setCustomerBalanceAtSale(null);
+    }
   }, [saleId]);
 
   useEffect(() => {
@@ -203,6 +224,9 @@ export default function ReceiptScreen() {
             <View style={styles.receiptDivider} />
             <ReceiptRow label="Date" value={formatDateTime(sale.soldAt)} />
             <ReceiptRow label="Cloth" value={sale.thaanSnapshotName} />
+            {shopPhone ? (
+              <ReceiptRow label="Shop phone" value={shopPhone} />
+            ) : null}
             <View style={styles.receiptDivider} />
             <ReceiptRow label={sale.unit === 'gaz' ? 'Gaz' : 'Meters'} value={formatLength(sale.meters, sale.unit)} />
             <ReceiptRow label="Price / m" value={formatPKR(sale.price)} />
@@ -222,11 +246,29 @@ export default function ReceiptScreen() {
                 ) : null}
               </>
             ) : null}
+            {customer && customerBalanceAtSale !== null ? (
+              <View style={styles.balanceDueBox}>
+                <Text style={styles.balanceDueLabel}>
+                  Total balance due: {formatPKR(customerBalanceAtSale)}
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.receiptDivider} />
             <Text style={styles.thankText}>Thank you for your business!</Text>
           </View>
 
           <View ref={ownerRef} style={styles.receiptCard} collapsable={false}>
+            <View style={styles.ownerCopyBanner}>
+              <ShieldCheck size={14} color="#FFFFFF" strokeWidth={2} />
+              <Text style={styles.ownerCopyText}>
+                Owner copy - do not share
+              </Text>
+            </View>
+            {customer ? (
+              <Text style={styles.ownerCustomerName}>
+                Customer: {customer.name}
+              </Text>
+            ) : null}
             {oversold ? (
               <View style={styles.oversoldBanner}>
                 <AlertTriangle size={18} color="#FFFFFF" strokeWidth={2} />
@@ -503,6 +545,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#64748B',
     fontFamily: 'Inter-Medium',
+    flexShrink: 1,
+    flexWrap: 'nowrap',
   },
   receiptDivider: { height: 1, backgroundColor: '#F1F5F9', marginVertical: 12 },
   receiptRow: {
@@ -583,5 +627,41 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontFamily: 'Inter-Regular',
     marginTop: 4,
+  },
+  balanceDueBox: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 10,
+    alignItems: 'center',
+  },
+  balanceDueLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#DC2626',
+    fontFamily: 'Inter-Bold',
+  },
+  ownerCopyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#475569',
+    borderRadius: 10,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  ownerCopyText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: 'Inter-Bold',
+  },
+  ownerCustomerName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    fontFamily: 'Inter-Bold',
+    marginBottom: 6,
   },
 });
