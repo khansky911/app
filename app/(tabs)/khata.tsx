@@ -21,6 +21,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Wallet,
+  Pencil,
+  Trash2,
 } from 'lucide-react-native';
 import * as Crypto from 'expo-crypto';
 import { useApp } from '@/context/AppContext';
@@ -28,6 +30,8 @@ import {
   listCustomers,
   listLedgerForCustomer,
   insertCustomer,
+  updateCustomer,
+  softDeleteCustomer,
   recordCustomerPayment,
   getCustomerBalance,
   getLedgerTotals,
@@ -57,6 +61,63 @@ export default function CustomersScreen() {
   const [payAmount, setPayAmount] = useState('');
   const [payError, setPayError] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+
+  const [editFor, setEditFor] = useState<CustomerWithBalance | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editLimit, setEditLimit] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
+  const [deleteConfirmFor, setDeleteConfirmFor] = useState<CustomerWithBalance | null>(null);
+
+  const openEdit = useCallback((customer: CustomerWithBalance) => {
+    setEditName(customer.name);
+    setEditPhone(customer.phone ?? '');
+    setEditLimit(
+      customer.creditLimit ? formatAmountInput(String(customer.creditLimit)) : ''
+    );
+    setEditError(null);
+    setEditFor(customer);
+  }, []);
+
+  const handleEditSave = async () => {
+    if (!editFor || editSaving) return;
+    setEditError(null);
+    if (!editName.trim()) {
+      setEditError('Enter a customer name.');
+      return;
+    }
+    const parsedLimit = editLimit ? Number(parseAmountInput(editLimit)) : 0;
+    if (editLimit && (isNaN(parsedLimit) || parsedLimit < 0)) {
+      setEditError('Credit limit must be a positive number.');
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await updateCustomer({
+        id: editFor.id,
+        name: editName.trim(),
+        phone: editPhone.trim() || null,
+        creditLimit: parsedLimit || 0,
+      });
+      setEditFor(null);
+      await load();
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteConfirmFor) return;
+    try {
+      await softDeleteCustomer(deleteConfirmFor.id);
+      setDeleteConfirmFor(null);
+      await load();
+    } catch (e) {
+      if (__DEV__) console.warn('[Khata] softDeleteCustomer failed:', e);
+      setDeleteConfirmFor(null);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -201,6 +262,30 @@ export default function CustomersScreen() {
             <ChevronRight size={18} color="#CBD5E1" strokeWidth={2} />
           </View>
         </TouchableOpacity>
+        {isOwner ? (
+          <View style={styles.ownerRow}>
+            <TouchableOpacity
+              style={styles.ownerActionBtn}
+              onPress={() => openEdit(item)}
+              activeOpacity={0.7}
+            >
+              <Pencil size={14} color="#2563EB" strokeWidth={2} />
+              <Text style={styles.ownerActionText}>Edit</Text>
+            </TouchableOpacity>
+            {item.balance === 0 ? (
+              <TouchableOpacity
+                style={styles.ownerActionBtn}
+                onPress={() => setDeleteConfirmFor(item)}
+                activeOpacity={0.7}
+              >
+                <Trash2 size={14} color="#DC2626" strokeWidth={2} />
+                <Text style={[styles.ownerActionText, { color: '#DC2626' }]}>
+                  Remove
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
         {item.balance !== 0 ? (
           <TouchableOpacity
             style={styles.takePaymentBtn}
@@ -213,7 +298,7 @@ export default function CustomersScreen() {
         ) : null}
       </View>
     );
-  }, [router, openTakePayment]);
+  }, [router, openTakePayment, isOwner, openEdit]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -425,6 +510,82 @@ export default function CustomersScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal
+        visible={editFor !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditFor(null)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.overlay}
+        >
+          <ScrollView
+            style={styles.sheetScroll}
+            contentContainerStyle={styles.sheetScrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
+          <View style={styles.sheet}>
+            <Text style={styles.sheetTitle}>Edit Customer</Text>
+            {editError ? <Text style={styles.formError}>{editError}</Text> : null}
+            <Text style={styles.label}>Name</Text>
+            <TextInput
+              style={styles.input}
+              value={editName}
+              onChangeText={setEditName}
+              placeholder="Customer name"
+              placeholderTextColor="#CBD5E1"
+            />
+            <Text style={styles.label}>Phone (WhatsApp)</Text>
+            <TextInput
+              style={styles.input}
+              value={editPhone}
+              onChangeText={setEditPhone}
+              keyboardType="phone-pad"
+              placeholder="03XX-XXXXXXX"
+              placeholderTextColor="#CBD5E1"
+            />
+            <Text style={styles.label}>Credit limit (Rs, optional)</Text>
+            <TextInput
+              style={styles.input}
+              value={editLimit}
+              onChangeText={(v) => setEditLimit(formatAmountInput(v))}
+              keyboardType="numeric"
+              placeholder="e.g. 50,000"
+              placeholderTextColor="#CBD5E1"
+            />
+            <View style={styles.sheetActions}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setEditFor(null)}
+              >
+                <Text style={styles.cancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <BusyButton
+                style={styles.confirmBtn}
+                onPress={handleEditSave}
+                disabled={editSaving}
+              >
+                <Text style={styles.confirmText}>
+                  {editSaving ? 'Saving...' : 'Save Changes'}
+                </Text>
+              </BusyButton>
+            </View>
+          </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <ConfirmDialog
+        visible={deleteConfirmFor !== null}
+        title={`Remove ${deleteConfirmFor?.name ?? 'customer'}?`}
+        message="They will be hidden from Khata. Their history is kept and you can restore them from Settings. Only possible when their balance is zero."
+        confirmLabel="Remove"
+        danger
+        onCancel={() => setDeleteConfirmFor(null)}
+        onConfirm={handleDelete}
+      />
     </SafeAreaView>
   );
 }
@@ -559,6 +720,24 @@ const styles = StyleSheet.create({
     borderTopColor: '#F1F5F9',
     paddingVertical: 10,
     justifyContent: 'center',
+  },
+  ownerRow: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  ownerActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+  },
+  ownerActionText: {
+    color: '#2563EB',
+    fontFamily: 'Inter-SemiBold',
+    fontSize: 13,
   },
   takePaymentText: {
     color: '#059669',

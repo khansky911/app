@@ -702,7 +702,9 @@ export async function listSalesForWorker(workerId: string): Promise<Sale[]> {
 
 export async function getLedgerTotals(): Promise<{ totalUdhaar: number; totalAdvance: number }> {
   const db = await getDb();
-  const customers = await db.getAllAsync<{ id: string }>('SELECT id FROM customers');
+  const customers = await db.getAllAsync<{ id: string }>(
+    'SELECT id FROM customers WHERE deleted_at IS NULL'
+  );
   let totalUdhaar = 0;
   let totalAdvance = 0;
   for (const c of customers) {
@@ -1131,6 +1133,7 @@ interface CustomerRow {
   phone: string | null;
   credit_limit: number;
   created_at: number;
+  deleted_at: number | null;
 }
 
 export interface CheckoutInput {
@@ -1192,6 +1195,7 @@ export async function listCustomers(): Promise<CustomerWithBalance[]> {
        FROM customer_ledger WHERE customer_id = c.id
      ), 0) AS balance
      FROM customers c
+     WHERE c.deleted_at IS NULL
      ORDER BY c.name ASC`
   );
   return rows.map((r) => ({
@@ -1202,6 +1206,76 @@ export async function listCustomers(): Promise<CustomerWithBalance[]> {
     createdAt: r.created_at,
     balance: r.balance,
   }));
+}
+
+export async function listDeletedCustomers(): Promise<CustomerWithBalance[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<CustomerRow & { balance: number }>(
+    `SELECT c.*, COALESCE((
+       SELECT SUM(CASE WHEN kind IN ('credit_sale', 'adjustment') THEN amount ELSE -amount END)
+       FROM customer_ledger WHERE customer_id = c.id
+     ), 0) AS balance
+     FROM customers c
+     WHERE c.deleted_at IS NOT NULL
+     ORDER BY c.deleted_at DESC`
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    phone: r.phone,
+    creditLimit: r.credit_limit,
+    createdAt: r.created_at,
+    balance: r.balance,
+    deletedAt: r.deleted_at,
+  }));
+}
+
+export async function updateCustomer(input: {
+  id: string;
+  name: string;
+  phone: string | null;
+  creditLimit: number;
+}): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE customers SET name = ?, phone = ?, credit_limit = ?, synced = 0 WHERE id = ?',
+      input.name,
+      input.phone,
+      input.creditLimit,
+      input.id
+    );
+    await enqueueOutbox(db, 'customers', input.id, 'upsert', null);
+  });
+}
+
+// Soft delete: hidden everywhere but kept for history. Only allowed when the
+// ledger balance is zero so no udhaar or advance is abandoned.
+export async function softDeleteCustomer(id: string): Promise<void> {
+  const db = await getDb();
+  const balance = await getCustomerBalance(id);
+  if (Math.abs(balance) > 0.009) {
+    throw new Error('Customer has an outstanding balance and cannot be removed');
+  }
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE customers SET deleted_at = ?, synced = 0 WHERE id = ?',
+      Date.now(),
+      id
+    );
+    await enqueueOutbox(db, 'customers', id, 'upsert', null);
+  });
+}
+
+export async function restoreCustomer(id: string): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'UPDATE customers SET deleted_at = NULL, synced = 0 WHERE id = ?',
+      id
+    );
+    await enqueueOutbox(db, 'customers', id, 'upsert', null);
+  });
 }
 
 export async function getCustomer(id: string): Promise<Customer | null> {

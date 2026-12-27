@@ -71,6 +71,7 @@ export interface CustomerLedgerEntry {
 
 export interface CustomerWithBalance extends Customer {
   balance: number;
+  deletedAt?: number | null;
 }
 
 export type ExpenseCategory = 'purchase' | 'expense';

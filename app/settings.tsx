@@ -9,10 +9,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, Store, Ruler, Shield, CloudUpload, CloudOff, AlertTriangle, CheckCircle2, Clock } from 'lucide-react-native';
-import { getShopSetting, setShopSetting, getOutboxCounts } from '@/lib/database';
+import { ChevronLeft, Store, Ruler, Shield, CloudUpload, CloudOff, AlertTriangle, CheckCircle2, Clock, Users, RotateCcw } from 'lucide-react-native';
+import { getShopSetting, setShopSetting, getOutboxCounts, listDeletedCustomers, restoreCustomer } from '@/lib/database';
 import { useApp } from '@/context/AppContext';
 import { BusyButton } from '@/components/BusyButton';
+import { formatDateTime } from '@/lib/format';
+import type { CustomerWithBalance } from '@/lib/types';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -27,6 +29,17 @@ export default function SettingsScreen() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outbox, setOutbox] = useState<{ pending: number; synced: number; failed: number } | null>(null);
+  const [deletedCustomers, setDeletedCustomers] = useState<CustomerWithBalance[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  const loadDeleted = useCallback(async () => {
+    if (!isOwner) return;
+    try {
+      setDeletedCustomers(await listDeletedCustomers());
+    } catch {
+      setDeletedCustomers([]);
+    }
+  }, [isOwner]);
 
   const load = useCallback(async () => {
     const [name, phone, u, limit] = await Promise.all([
@@ -46,6 +59,10 @@ export default function SettingsScreen() {
   }, [load]);
 
   useEffect(() => {
+    loadDeleted();
+  }, [loadDeleted]);
+
+  useEffect(() => {
     if (!isOwner) return;
     let mounted = true;
     const refresh = async () => {
@@ -63,6 +80,17 @@ export default function SettingsScreen() {
       clearInterval(interval);
     };
   }, [isOwner]);
+
+  const handleRestore = async (id: string) => {
+    if (restoringId) return;
+    setRestoringId(id);
+    try {
+      await restoreCustomer(id);
+      await loadDeleted();
+    } finally {
+      setRestoringId(null);
+    }
+  };
 
   const handleSave = async () => {
     setError(null);
@@ -170,6 +198,43 @@ export default function SettingsScreen() {
               placeholder="e.g. 50000"
               placeholderTextColor="#CBD5E1"
             />
+          </View>
+        ) : null}
+
+        {isOwner ? (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Users size={16} color="#2563EB" strokeWidth={2} />
+              <Text style={styles.sectionTitle}>Deleted customers</Text>
+            </View>
+            {deletedCustomers.length === 0 ? (
+              <Text style={styles.hint}>No deleted customers.</Text>
+            ) : (
+              deletedCustomers.map((c) => (
+                <View key={c.id} style={styles.deletedRow}>
+                  <View style={styles.deletedInfo}>
+                    <Text style={styles.deletedName}>{c.name}</Text>
+                    <Text style={styles.deletedMeta} numberOfLines={1}>
+                      {c.phone ?? 'No phone'} · Removed {c.deletedAt ? formatDateTime(c.deletedAt) : '—'}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.restoreBtn}
+                    onPress={() => handleRestore(c.id)}
+                    disabled={restoringId !== null}
+                    activeOpacity={0.7}
+                  >
+                    <RotateCcw size={14} color="#059669" strokeWidth={2} />
+                    <Text style={styles.restoreText}>
+                      {restoringId === c.id ? '...' : 'Restore'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              ))
+            )}
+            <Text style={styles.hint}>
+              Deleted customers keep their full history. Restoring puts them back in Khata. Nothing is ever permanently deleted.
+            </Text>
           </View>
         ) : null}
 
@@ -297,6 +362,40 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   syncFailText: { color: '#DC2626', fontFamily: 'Inter-SemiBold' },
+  deletedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  deletedInfo: { flex: 1, minWidth: 0 },
+  deletedName: {
+    fontSize: 14,
+    fontFamily: 'Inter-SemiBold',
+    color: '#0F172A',
+  },
+  deletedMeta: {
+    fontSize: 12,
+    color: '#64748B',
+    fontFamily: 'Inter-Regular',
+    marginTop: 2,
+  },
+  restoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#D1FAE5',
+    marginLeft: 8,
+  },
+  restoreText: {
+    fontSize: 13,
+    color: '#059669',
+    fontFamily: 'Inter-SemiBold',
+  },
   unitBtn: {
     flex: 1,
     paddingVertical: 10,
