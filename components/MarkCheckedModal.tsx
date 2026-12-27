@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, TextInput } from 'react-native';
 import { ClipboardCheck, X } from 'lucide-react-native';
+import { theme } from '@/lib/theme';
 
 interface MarkCheckedModalProps {
   visible: boolean;
@@ -29,7 +30,7 @@ export function MarkCheckedModal({ visible, receiptNo, onConfirm, onCancel }: Ma
         <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={styles.iconWrap}>
-              <ClipboardCheck size={24} color="#059669" strokeWidth={2} />
+              <ClipboardCheck size={24} color={theme.profit} strokeWidth={2} />
             </View>
             <Text style={styles.title}>Mark as checked</Text>
             <Text style={styles.subtitle}>
@@ -119,7 +120,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   confirmBtn: {
-    backgroundColor: '#059669',
+    backgroundColor: theme.profit,
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: 'center',

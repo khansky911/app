@@ -11,6 +11,7 @@ import {
 import { useApp } from '@/context/AppContext';
 import { View, StyleSheet, ViewStyle, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { theme } from '@/lib/theme';
 
 export default function TabLayout() {
   const { activeRegister, user } = useApp();
@@ -22,7 +23,7 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#2563EB',
+        tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: '#94A3B8',
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
@@ -145,7 +146,7 @@ function TabSellIcon({
       <View
         style={[
           styles.sellIconCircle,
-          { backgroundColor: active ? '#2563EB' : '#CBD5E1' } as ViewStyle,
+          { backgroundColor: active ? theme.primary : '#CBD5E1' } as ViewStyle,
         ]}
       >
         <Plus color="#FFFFFF" size={size} strokeWidth={2.5} />

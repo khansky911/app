@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { ShieldCheck, X } from 'lucide-react-native';
+import { theme } from '@/lib/theme';
 import { PinPad } from './PinPad';
 import { useApp } from '@/context/AppContext';
 
@@ -39,7 +40,7 @@ export function OwnerPinModal({
         <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={styles.iconWrap}>
-              <ShieldCheck size={24} color="#2563EB" strokeWidth={2} />
+              <ShieldCheck size={24} color={theme.primary} strokeWidth={2} />
             </View>
             <Text style={styles.title}>{title}</Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -78,7 +79,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
 import { formatMeters } from '@/lib/format';
+import { theme } from '@/lib/theme';
 
 interface StockAdjustModalProps {
   visible: boolean;
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
   },
   error: {
     fontSize: 13,
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Regular',
     marginBottom: 12,
   },
@@ -170,7 +171,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     alignItems: 'center',
   },
   confirmText: {

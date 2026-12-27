@@ -1,5 +1,6 @@
 import { Modal, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { AlertTriangle } from 'lucide-react-native';
+import { theme } from '@/lib/theme';
 
 interface ConfirmDialogProps {
   visible: boolean;
@@ -25,7 +26,7 @@ export function ConfirmDialog({
       <View style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={[styles.iconWrap, danger ? styles.iconDanger : styles.iconNeutral]}>
-            <AlertTriangle size={22} color={danger ? '#DC2626' : '#64748B'} strokeWidth={2} />
+            <AlertTriangle size={22} color={danger ? theme.loss : '#64748B'} strokeWidth={2} />
           </View>
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
@@ -110,8 +111,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
   },
-  confirmDanger: { backgroundColor: '#DC2626' },
-  confirmNeutral: { backgroundColor: '#2563EB' },
+  confirmDanger: { backgroundColor: theme.loss },
+  confirmNeutral: { backgroundColor: theme.primary },
   confirmText: {
     color: '#FFFFFF',
     fontFamily: 'Inter-SemiBold',

@@ -46,6 +46,7 @@ import { sumSoldMeters, sumSalesValue, sumProfit, countOversold } from '@/lib/ca
 import type { RegisterSession, Sale, Thaan } from '@/lib/types';
 import { OwnerPinModal } from '@/components/OwnerPinModal';
 import { MarkCheckedModal } from '@/components/MarkCheckedModal';
+import { theme } from '@/lib/theme';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -145,7 +146,7 @@ export default function RegisterScreen() {
         <View style={styles.header}>
           <View style={styles.brandRow}>
             <View style={styles.brandIcon}>
-              <Store size={22} color="#2563EB" strokeWidth={2} />
+              <Store size={22} color={theme.primary} strokeWidth={2} />
             </View>
             <View>
               <Text style={styles.brandTitle}>Thaan Store</Text>
@@ -228,19 +229,19 @@ export default function RegisterScreen() {
         {activeRegister || isOwner ? (
         <View style={styles.summaryGrid}>
           <SummaryCard
-            icon={<DollarSign size={20} color="#2563EB" strokeWidth={2} />}
+            icon={<DollarSign size={20} color={theme.primary} strokeWidth={2} />}
             label="Sales Total"
             value={formatPKR(summary.totalValue)}
-            tint="#DBEAFE"
+            tint={theme.soft}
           />
           <SummaryCard
-            icon={<Receipt size={20} color="#059669" strokeWidth={2} />}
+            icon={<Receipt size={20} color={theme.profit} strokeWidth={2} />}
             label="Sales Count"
             value={String(summary.salesCount)}
             tint="#D1FAE5"
           />
           <SummaryCard
-            icon={<Ruler size={20} color="#D97706" strokeWidth={2} />}
+            icon={<Ruler size={20} color={theme.warning} strokeWidth={2} />}
             label="Meters Sold"
             value={`${summary.totalMeters.toFixed(1)} m`}
             tint="#FEF3C7"
@@ -257,9 +258,9 @@ export default function RegisterScreen() {
             <SummaryCard
               icon={
                 summary.totalProfit < 0 ? (
-                  <TrendingDown size={20} color="#DC2626" strokeWidth={2} />
+                  <TrendingDown size={20} color={theme.loss} strokeWidth={2} />
                 ) : (
-                  <TrendingUp size={20} color="#059669" strokeWidth={2} />
+                  <TrendingUp size={20} color={theme.profit} strokeWidth={2} />
                 )
               }
               label={summary.totalProfit >= 0 ? 'Profit' : summary.totalProfit === 0 ? 'Break-even' : 'Loss'}
@@ -269,7 +270,7 @@ export default function RegisterScreen() {
           ) : null}
           {isOwner && summary.oversoldCount > 0 ? (
             <SummaryCard
-              icon={<AlertTriangle size={20} color="#DC2626" strokeWidth={2} />}
+              icon={<AlertTriangle size={20} color={theme.loss} strokeWidth={2} />}
               label="Oversold"
               value={String(summary.oversoldCount)}
               tint="#FEE2E2"
@@ -281,7 +282,7 @@ export default function RegisterScreen() {
         {oversoldSales.length > 0 ? (
           <View style={styles.needsAttentionSection}>
             <View style={styles.needsHeader}>
-              <AlertTriangle size={18} color="#DC2626" strokeWidth={2} />
+              <AlertTriangle size={18} color={theme.loss} strokeWidth={2} />
               <Text style={styles.needsTitle}>Needs Attention</Text>
               <Text style={styles.needsCount}>{oversoldSales.length}</Text>
             </View>
@@ -305,7 +306,7 @@ export default function RegisterScreen() {
                 >
                   <View style={styles.oversoldLeft}>
                     <View style={styles.oversoldIcon}>
-                      <AlertTriangle size={14} color="#DC2626" strokeWidth={2} />
+                      <AlertTriangle size={14} color={theme.loss} strokeWidth={2} />
                     </View>
                     <View>
                       <Text style={styles.oversoldCloth}>
@@ -330,7 +331,7 @@ export default function RegisterScreen() {
                     onPress={() => setPinForSale(s)}
                     activeOpacity={0.7}
                   >
-                    <ClipboardCheck size={14} color="#059669" strokeWidth={2} />
+                    <ClipboardCheck size={14} color={theme.profit} strokeWidth={2} />
                     <Text style={styles.markCheckedText}>Mark as checked</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -478,7 +479,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -511,14 +512,14 @@ const styles = StyleSheet.create({
   statusOpen: { backgroundColor: '#D1FAE5' },
   statusClosed: { backgroundColor: '#F1F5F9' },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
-  dotOpen: { backgroundColor: '#059669' },
+  dotOpen: { backgroundColor: theme.profit },
   dotClosed: { backgroundColor: '#94A3B8' },
   statusText: {
     fontSize: 12,
     fontWeight: '600',
     fontFamily: 'Inter-SemiBold',
   },
-  statusTextOpen: { color: '#059669' },
+  statusTextOpen: { color: theme.profit },
   statusTextClosed: { color: '#64748B' },
   settingsBtn: {
     width: 40,
@@ -634,7 +635,7 @@ const styles = StyleSheet.create({
   markCheckedText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-Bold',
   },
   summaryGrid: {
@@ -682,14 +683,14 @@ const styles = StyleSheet.create({
   needsTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Bold',
     flex: 1,
   },
   needsCount: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Bold',
     backgroundColor: '#FEE2E2',
     paddingHorizontal: 8,
@@ -744,7 +745,7 @@ const styles = StyleSheet.create({
   oversoldAmount: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-Bold',
   },
   oversoldTotal: {
@@ -764,8 +765,8 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   registerBtnFull: { width: '100%' },
-  btnOpen: { backgroundColor: '#2563EB' },
-  btnClose: { backgroundColor: '#DC2626' },
+  btnOpen: { backgroundColor: theme.primary },
+  btnClose: { backgroundColor: theme.loss },
   registerBtnText: {
     color: '#FFFFFF',
     fontSize: 16,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { WifiOff, RefreshCw } from 'lucide-react-native';
+import { theme } from '@/lib/theme';
 
 export function OfflineBanner() {
   const [online, setOnline] = useState(true);
@@ -49,7 +50,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#D97706',
+    backgroundColor: theme.warning,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },

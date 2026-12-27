@@ -12,6 +12,7 @@ import {
   savePinFailure,
   clearPinFailures,
 } from '@/lib/database';
+import { theme } from '@/lib/theme';
 
 interface PinPadProps {
   length?: number;
@@ -216,18 +217,18 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
   },
   dotFilled: {
-    backgroundColor: '#2563EB',
-    borderColor: '#2563EB',
+    backgroundColor: theme.primary,
+    borderColor: theme.primary,
   },
   error: {
-    color: '#DC2626',
+    color: theme.loss,
     fontSize: 14,
     marginBottom: 12,
     fontFamily: 'Inter-Regular',
     textAlign: 'center',
   },
   lockedText: {
-    color: '#DC2626',
+    color: theme.loss,
     fontSize: 14,
     fontWeight: '600',
     marginBottom: 12,
