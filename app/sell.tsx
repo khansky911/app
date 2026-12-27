@@ -35,6 +35,7 @@ import { computeRemaining, computeProfit, sumSoldMeters } from '@/lib/calc';
 import { ProfitBadge } from '@/components/ProfitBadge';
 import { OwnerPinModal } from '@/components/OwnerPinModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { theme } from '@/lib/theme';
 import type { Thaan, Sale, CustomerWithBalance, PaymentType, LengthUnit } from '@/lib/types';
 
 const GAZ_TO_METERS = 0.9144;
@@ -265,7 +266,7 @@ export default function SellScreen() {
           <View style={styles.thaanCard}>
             <View style={styles.thaanCardRow}>
               <View style={styles.thaanIcon}>
-                <Ruler size={18} color="#2563EB" strokeWidth={2} />
+                <Ruler size={18} color={theme.primary} strokeWidth={2} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.thaanName}>{thaan.clothType}</Text>
@@ -282,12 +283,12 @@ export default function SellScreen() {
               <PriceHint
                 label="Floor"
                 value={formatPKR(thaan.floorPrice)}
-                color="#DC2626"
+                color={theme.loss}
               />
               <PriceHint
                 label="Listed"
                 value={formatPKR(thaan.maxPrice)}
-                color="#059669"
+                color={theme.profit}
               />
               {isOwner ? (
                 <PriceHint
@@ -322,7 +323,7 @@ export default function SellScreen() {
             </View>
             <View style={styles.field} onLayout={recordFieldY('meters')}>
               <View style={styles.fieldLabelRow}>
-                <Ruler size={18} color="#D97706" strokeWidth={2} />
+                <Ruler size={18} color={theme.warning} strokeWidth={2} />
                 <Text style={styles.fieldLabel}>
                   {unit === 'gaz' ? 'Gaz to sell' : 'Meters to sell'}
                 </Text>
@@ -351,7 +352,7 @@ export default function SellScreen() {
 
             <View style={styles.field} onLayout={recordFieldY('price')}>
               <View style={styles.fieldLabelRow}>
-                <DollarSign size={18} color="#2563EB" strokeWidth={2} />
+                <DollarSign size={18} color={theme.primary} strokeWidth={2} />
                 <Text style={styles.fieldLabel}>Price per meter</Text>
               </View>
               <View style={styles.inputWrap}>
@@ -383,7 +384,7 @@ export default function SellScreen() {
 
             <View style={styles.field} onLayout={recordFieldY('payment')}>
               <View style={styles.fieldLabelRow}>
-                <DollarSign size={18} color="#059669" strokeWidth={2} />
+                <DollarSign size={18} color={theme.profit} strokeWidth={2} />
                 <Text style={styles.fieldLabel}>Payment</Text>
               </View>
               <View style={styles.payRow}>
@@ -496,7 +497,7 @@ export default function SellScreen() {
 
             {belowFloor && priceNum > 0 ? (
               <View style={styles.warnBox}>
-                <AlertTriangle size={18} color="#DC2626" strokeWidth={2} />
+                <AlertTriangle size={18} color={theme.loss} strokeWidth={2} />
                 <Text style={styles.warnText}>
                   Price is below floor price ({formatPKR(thaan.floorPrice)}/m).
                   Owner PIN required to approve this sale.
@@ -506,7 +507,7 @@ export default function SellScreen() {
 
             {isOwner && isLoss && priceNum > 0 && !belowFloor ? (
               <View style={styles.lossBox}>
-                <AlertTriangle size={18} color="#DC2626" strokeWidth={2} />
+                <AlertTriangle size={18} color={theme.loss} strokeWidth={2} />
                 <Text style={styles.warnText}>
                   Selling at a LOSS. Cost is {formatPKR(thaan.costPrice)}/m.
                 </Text>
@@ -515,7 +516,7 @@ export default function SellScreen() {
 
             {remainingAfter < 0 && metersNum > 0 ? (
               <View style={styles.warnBoxSoft}>
-                <AlertTriangle size={18} color="#D97706" strokeWidth={2} />
+                <AlertTriangle size={18} color={theme.warning} strokeWidth={2} />
                 <Text style={styles.warnTextSoft}>
                   This will over-sell the roll ({formatMeters(remainingAfter)}).
                   You can still proceed.
@@ -525,7 +526,7 @@ export default function SellScreen() {
 
             {registerClosed ? (
               <View style={styles.warnBox}>
-                <Lock size={18} color="#DC2626" strokeWidth={2} />
+                <Lock size={18} color={theme.loss} strokeWidth={2} />
                 <Text style={styles.warnText}>
                   Register is closed. Open it from the Register tab to start
                   selling.
@@ -686,7 +687,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -706,7 +707,7 @@ const styles = StyleSheet.create({
   thaanStockValue: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-Bold',
   },
   thaanStockLabel: {
@@ -772,7 +773,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
   },
-  payBtnActive: { backgroundColor: '#2563EB' },
+  payBtnActive: { backgroundColor: theme.primary },
   payBtnText: {
     fontSize: 12,
     fontFamily: 'Inter-SemiBold',
@@ -794,13 +795,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  customerChipActive: { backgroundColor: '#DBEAFE', borderColor: '#2563EB' },
+  customerChipActive: { backgroundColor: theme.soft, borderColor: theme.primary },
   customerChipText: {
     fontSize: 13,
     fontFamily: 'Inter-SemiBold',
     color: '#475569',
   },
-  customerChipTextActive: { color: '#1D4ED8' },
+  customerChipTextActive: { color: theme.primary },
   noCustomerText: {
     fontSize: 13,
     color: '#94A3B8',
@@ -809,7 +810,7 @@ const styles = StyleSheet.create({
   },
   creditHint: {
     fontSize: 12,
-    color: '#D97706',
+    color: theme.warning,
     fontFamily: 'Inter-SemiBold',
   },
   fieldLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -892,7 +893,7 @@ const styles = StyleSheet.create({
   warnText: {
     flex: 1,
     fontSize: 13,
-    color: '#DC2626',
+    color: theme.loss,
     lineHeight: 19,
     fontFamily: 'Inter-Medium',
   },
@@ -907,12 +908,12 @@ const styles = StyleSheet.create({
   warnTextSoft: {
     flex: 1,
     fontSize: 13,
-    color: '#D97706',
+    color: theme.warning,
     lineHeight: 19,
     fontFamily: 'Inter-Medium',
   },
   errorBox: { backgroundColor: '#FEE2E2', borderRadius: 10, padding: 12 },
-  errorText: { color: '#DC2626', fontSize: 14, fontFamily: 'Inter-Medium' },
+  errorText: { color: theme.loss, fontSize: 14, fontFamily: 'Inter-Medium' },
   bottomBar: {
     padding: 20,
     paddingBottom: 30,
@@ -932,7 +933,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#059669',
+    backgroundColor: theme.profit,
     paddingVertical: 16,
     borderRadius: 14,
   },
@@ -974,7 +975,7 @@ const styles = StyleSheet.create({
   },
   emptyBtn: {
     marginTop: 20,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     paddingHorizontal: 24,
     paddingVertical: 14,
     borderRadius: 14,

@@ -18,6 +18,7 @@ import { useApp } from '@/context/AppContext';
 import { insertExpense, listExpenses, recordExpensePayment } from '@/lib/database';
 import { formatPKR, formatDateTime, formatAmountInput, parseAmountInput } from '@/lib/format';
 import { BusyButton } from '@/components/BusyButton';
+import { theme } from '@/lib/theme';
 import type { Expense, ExpenseCategory, ExpensePaymentStatus } from '@/lib/types';
 
 type PayMode = 'paid' | 'partial' | 'credit';
@@ -199,7 +200,7 @@ export default function ExpensesScreen() {
             onPress={() => openPayModal(item)}
             activeOpacity={0.7}
           >
-            <Wallet size={14} color="#059669" strokeWidth={2} />
+            <Wallet size={14} color={theme.profit} strokeWidth={2} />
             <Text style={styles.payNowText}>
               {item.amountPaid > 0 ? 'Pay Remaining' : 'Pay Full'}
             </Text>
@@ -226,24 +227,24 @@ export default function ExpensesScreen() {
         ListHeaderComponent={
           <View style={styles.summaryGrid}>
             <View style={styles.summaryCard}>
-              <CircleDollarSign size={16} color="#DC2626" strokeWidth={2} />
+              <CircleDollarSign size={16} color={theme.loss} strokeWidth={2} />
               <Text style={styles.summaryValue}>{formatPKR(totalSpend)}</Text>
               <Text style={styles.summaryLabel}>Total spend</Text>
             </View>
             <View style={styles.summaryCard}>
-              <Wallet size={16} color="#059669" strokeWidth={2} />
+              <Wallet size={16} color={theme.profit} strokeWidth={2} />
               <Text style={styles.summaryValue}>{formatPKR(totalPaid)}</Text>
               <Text style={styles.summaryLabel}>Total paid</Text>
             </View>
             <View style={styles.summaryCard}>
-              <Truck size={16} color="#D97706" strokeWidth={2} />
+              <Truck size={16} color={theme.warning} strokeWidth={2} />
               <Text style={[styles.summaryValue, totalPayables > 0 && styles.summaryWarn]}>
                 {formatPKR(totalPayables)}
               </Text>
               <Text style={styles.summaryLabel}>Unpaid payables</Text>
             </View>
             <View style={styles.summaryCard}>
-              <Tag size={16} color="#7C3AED" strokeWidth={2} />
+              <Tag size={16} color={theme.primary} strokeWidth={2} />
               <Text style={styles.summaryValue}>{formatPKR(totalCommission)}</Text>
               <Text style={styles.summaryLabel}>Aarati commission</Text>
             </View>
@@ -453,7 +454,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -479,7 +480,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Bold',
     color: '#0F172A',
   },
-  summaryWarn: { color: '#D97706' },
+  summaryWarn: { color: theme.warning },
   summaryLabel: {
     fontSize: 12,
     color: '#64748B',
@@ -503,26 +504,26 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 6,
   },
-  catPurchase: { backgroundColor: '#DBEAFE' },
+  catPurchase: { backgroundColor: theme.soft },
   catExpense: { backgroundColor: '#FEF3C7' },
   catText: { fontSize: 11, fontFamily: 'Inter-SemiBold', color: '#334155' },
   amount: {
     fontSize: 16,
     fontFamily: 'Inter-Bold',
-    color: '#DC2626',
+    color: theme.loss,
     flexShrink: 1,
     marginLeft: 8,
     textAlign: 'right',
   },
   party: { fontSize: 15, fontFamily: 'Inter-SemiBold', color: '#0F172A' },
-  broker: { fontSize: 13, color: '#D97706', fontFamily: 'Inter-Medium' },
+  broker: { fontSize: 13, color: theme.warning, fontFamily: 'Inter-Medium' },
   payStatusRow: { marginTop: 2 },
   payStatusText: {
     fontSize: 12,
     fontFamily: 'Inter-SemiBold',
   },
-  payStatusCredit: { color: '#DC2626' },
-  payStatusPartial: { color: '#D97706' },
+  payStatusCredit: { color: theme.loss },
+  payStatusPartial: { color: theme.warning },
   payNowBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -535,7 +536,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   payNowText: {
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-SemiBold',
     fontSize: 13,
   },
@@ -579,7 +580,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-Regular',
     marginBottom: 8,
   },
-  formError: { color: '#DC2626', fontSize: 13, fontFamily: 'Inter-SemiBold', marginTop: 6 },
+  formError: { color: theme.loss, fontSize: 13, fontFamily: 'Inter-SemiBold', marginTop: 6 },
   catRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
   catBtn: {
     flex: 1,
@@ -588,7 +589,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
   },
-  catBtnActive: { backgroundColor: '#2563EB' },
+  catBtnActive: { backgroundColor: theme.primary },
   catBtnText: { fontSize: 12, fontFamily: 'Inter-SemiBold', color: '#475569' },
   catBtnTextActive: { color: '#FFFFFF' },
   label: {
@@ -622,7 +623,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 10,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     alignItems: 'center',
   },
   confirmText: { color: '#FFFFFF', fontFamily: 'Inter-SemiBold', fontSize: 15 },

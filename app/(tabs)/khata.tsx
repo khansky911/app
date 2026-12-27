@@ -39,6 +39,7 @@ import {
 import { formatPKR, formatDateTime, formatAmountInput, parseAmountInput } from '@/lib/format';
 import { BusyButton } from '@/components/BusyButton';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { theme } from '@/lib/theme';
 import type { CustomerWithBalance, CustomerLedgerEntry } from '@/lib/types';
 
 export default function CustomersScreen() {
@@ -232,7 +233,7 @@ export default function CustomersScreen() {
           activeOpacity={0.7}
         >
           <View style={styles.customerIcon}>
-            <Users size={20} color="#2563EB" strokeWidth={2} />
+            <Users size={20} color={theme.primary} strokeWidth={2} />
           </View>
           <View style={styles.customerInfo}>
             <Text style={styles.customerName}>{item.name}</Text>
@@ -269,7 +270,7 @@ export default function CustomersScreen() {
               onPress={() => openEdit(item)}
               activeOpacity={0.7}
             >
-              <Pencil size={14} color="#2563EB" strokeWidth={2} />
+              <Pencil size={14} color={theme.primary} strokeWidth={2} />
               <Text style={styles.ownerActionText}>Edit</Text>
             </TouchableOpacity>
             {item.balance === 0 ? (
@@ -278,8 +279,8 @@ export default function CustomersScreen() {
                 onPress={() => setDeleteConfirmFor(item)}
                 activeOpacity={0.7}
               >
-                <Trash2 size={14} color="#DC2626" strokeWidth={2} />
-                <Text style={[styles.ownerActionText, { color: '#DC2626' }]}>
+                <Trash2 size={14} color={theme.loss} strokeWidth={2} />
+                <Text style={[styles.ownerActionText, { color: theme.loss }]}>
                   Remove
                 </Text>
               </TouchableOpacity>
@@ -292,7 +293,7 @@ export default function CustomersScreen() {
             onPress={() => openTakePayment(item)}
             activeOpacity={0.7}
           >
-            <Wallet size={14} color="#059669" strokeWidth={2} />
+            <Wallet size={14} color={theme.profit} strokeWidth={2} />
             <Text style={styles.takePaymentText}>Take Payment</Text>
           </TouchableOpacity>
         ) : null}
@@ -614,8 +615,8 @@ const styles = StyleSheet.create({
     color: '#475569',
     fontFamily: 'Inter-Medium',
   },
-  summaryUdhaarValue: { color: '#DC2626' },
-  summaryAdvanceValue: { color: '#059669' },
+  summaryUdhaarValue: { color: theme.loss },
+  summaryAdvanceValue: { color: theme.profit },
   summaryCardValue: {
     fontSize: 18,
     fontFamily: 'Inter-Bold',
@@ -629,7 +630,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
   },
-  modeBtnActive: { backgroundColor: '#2563EB' },
+  modeBtnActive: { backgroundColor: theme.primary },
   modeBtnText: {
     fontSize: 14,
     fontFamily: 'Inter-SemiBold',
@@ -638,7 +639,7 @@ const styles = StyleSheet.create({
   modeBtnTextActive: { color: '#FFFFFF' },
   fullAmountHint: {
     fontSize: 13,
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-SemiBold',
     marginTop: 10,
   },
@@ -661,7 +662,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -683,7 +684,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: theme.soft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -701,7 +702,7 @@ const styles = StyleSheet.create({
   },
   overLimit: {
     fontSize: 12,
-    color: '#DC2626',
+    color: theme.loss,
     fontFamily: 'Inter-SemiBold',
     marginTop: 2,
   },
@@ -710,8 +711,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter-SemiBold',
   },
-  balanceDue: { color: '#DC2626' },
-  balanceClear: { color: '#059669' },
+  balanceDue: { color: theme.loss },
+  balanceClear: { color: theme.profit },
   takePaymentBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -735,12 +736,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   ownerActionText: {
-    color: '#2563EB',
+    color: theme.primary,
     fontFamily: 'Inter-SemiBold',
     fontSize: 13,
   },
   takePaymentText: {
-    color: '#059669',
+    color: theme.profit,
     fontFamily: 'Inter-SemiBold',
     fontSize: 13,
   },
@@ -804,7 +805,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   formError: {
-    color: '#DC2626',
+    color: theme.loss,
     fontSize: 13,
     fontFamily: 'Inter-SemiBold',
     marginTop: 6,
@@ -840,7 +841,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 10,
-    backgroundColor: '#2563EB',
+    backgroundColor: theme.primary,
     alignItems: 'center',
   },
   btnDisabled: { opacity: 0.6 },

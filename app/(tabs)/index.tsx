@@ -843,7 +843,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 14,
     borderRadius: 14,
-    backgroundColor: '#DC2626',
+    backgroundColor: theme.loss,
   },
   closeConfirmText: {
     color: '#FFFFFF',
